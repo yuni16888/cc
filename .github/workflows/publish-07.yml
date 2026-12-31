@@ -1,0 +1,24 @@
+name: Attach verified A8 AI 0.7 downloads
+on:
+  push:
+    branches: [publish-07]
+    paths: [.github/workflows/publish-07.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'yuni16888/cc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de84d279e15eddb52dde00ceff93cba5c6052a1f
+          persist-credentials: false
+      - name: Verify checksums and attach to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          test "$(gh api repos/yuni16888/cc/releases/504768363 --jq '[.draft, .tag_name]|@tsv')" = "$(printf 'true\tv0.7-preview')"
+          gh release upload v0.7-preview -R yuni16888/cc A8-AI-0.7-Setup.zip A8-AI-0.7-Portable.zip A8-AI-0.7-Source.zip SHA256SUMS.txt
