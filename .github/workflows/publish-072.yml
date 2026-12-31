@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8822fe812d5883165035dacccd339b7823d98700
+          ref: ffc95d232198e7037ccb32a99074a814b619afbc
           persist-credentials: false
       - name: Verify Windows installer and upgrade
         shell: pwsh
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8822fe812d5883165035dacccd339b7823d98700
+          ref: ffc95d232198e7037ccb32a99074a814b619afbc
           persist-credentials: false
       - name: Attach verified builds to draft
         env:
@@ -81,4 +81,4 @@ jobs:
           test "$(gh api repos/yuni16888/cc/releases/504807391 --jq '[.draft, .tag_name]|@tsv')" = "$(printf 'true\tv0.7.2-preview')"
           unzip -p A8-AI-0.7.2-Setup.zip Setup.exe > Setup.exe
           echo 'b659cb68375d1b8b44b2c90700af0f19483677f4b458247acdca9bfd90737388  Setup.exe' | sha256sum --check -
-          gh release upload v0.7.2-preview -R yuni16888/cc Setup.exe A8-AI-0.7.2-Setup.zip A8-AI-0.7.2-Portable.zip A8-AI-0.7.2-Source.zip SHA256SUMS.txt
+          gh release upload v0.7.2-preview -R yuni16888/cc --clobber A8-AI-0.7.2-Source.zip SHA256SUMS.txt
