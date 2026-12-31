@@ -1,0 +1,84 @@
+name: Verify and attach A8 AI 0.7.2 for Windows
+on:
+  push:
+    branches: [publish-072]
+    paths: [.github/workflows/publish-072.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'yuni16888/cc'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8822fe812d5883165035dacccd339b7823d98700
+          persist-credentials: false
+      - name: Verify Windows installer and upgrade
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($line in Get-Content SHA256SUMS.txt) {
+            $hash, $file = $line -split '  ',2
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne $hash) { throw "Mismatch $file" }
+          }
+          $dest = Join-Path $env:LOCALAPPDATA 'Programs\A8 AI'
+          if (Test-Path $dest) { throw "Unexpected existing installation" }
+          Expand-Archive ./A8-AI-0.7.2-Portable.zip ./portable
+          Expand-Archive ./A8-AI-0.7.2-Setup.zip ./setup
+          $installer = (Resolve-Path ./setup/Setup.exe).Path
+          if ((Get-FileHash $installer).Hash -ne 'b659cb68375d1b8b44b2c90700af0f19483677f4b458247acdca9bfd90737388') { throw 'Unexpected installer digest' }
+          function Install-A8([string]$path) {
+            $process = Start-Process -FilePath $path -ArgumentList '/S' -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "setup failed" }
+            if (!(Test-Path "$dest\A8 AI.exe")) { throw 'no installation' }
+          }
+          function Confirm-A8 {
+            foreach ($file in Get-ChildItem './portable/A8 AI' -File) {
+              if ((Get-FileHash (Join-Path $dest $file.Name)).Hash -ne (Get-FileHash $file.FullName).Hash) { throw $file.Name }
+            }
+            $reported = & "$dest\cc-connect.exe" --version 2>&1 | Out-String
+            Write-Output $reported
+            if ($LASTEXITCODE -ne 0 -or $reported -notmatch 'a8\.0\.7\.2') { throw 'version failed' }
+            Start-Process "$dest\A8 AI.exe" -ArgumentList '--background'
+            Start-Sleep -Seconds 4
+            if (!(Get-Process -Name 'A8 AI' -ErrorAction SilentlyContinue)) { throw 'A8 not running' }
+            Start-Process "$dest\A8 AI.exe" -ArgumentList '--quit' -Wait
+          }
+          function Remove-A8 {
+            Start-Process "$dest\Uninstall.exe" -ArgumentList '/S' -Wait
+            for ($i=0; $i -lt 30 -and (Test-Path "$dest\A8 AI.exe"); $i++) {Start-Sleep 1}
+            if (Test-Path "$dest\A8 AI.exe") { throw 'uninstall failed' }
+          }
+          Install-A8 $installer
+          Confirm-A8
+          Remove-A8
+          Invoke-WebRequest 'https://github.com/yuni16888/cc/releases/download/v0.7.1-preview/A8-AI-0.7.1-Setup.zip' -OutFile ./old.zip
+          if ((Get-FileHash ./old.zip).Hash -ne '53d8d42d19228e5626f171bd4b802344b9bf4188ca124ce6c64285e072a7b001') { throw 'old installer mismatch' }
+          Expand-Archive ./old.zip ./old
+          Install-A8 (Resolve-Path ./old/Setup.exe).Path
+          Install-A8 $installer
+          Confirm-A8
+          Remove-A8
+          Write-Output 'Clean install, launcher, upgrade from 0.7.1, file checks, uninstall passed.'
+  publish:
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8822fe812d5883165035dacccd339b7823d98700
+          persist-credentials: false
+      - name: Attach verified builds to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          test "$(gh api repos/yuni16888/cc/releases/504807391 --jq '[.draft, .tag_name]|@tsv')" = "$(printf 'true\tv0.7.2-preview')"
+          unzip -p A8-AI-0.7.2-Setup.zip Setup.exe > Setup.exe
+          echo 'b659cb68375d1b8b44b2c90700af0f19483677f4b458247acdca9bfd90737388  Setup.exe' | sha256sum --check -
+          gh release upload v0.7.2-preview -R yuni16888/cc Setup.exe A8-AI-0.7.2-Setup.zip A8-AI-0.7.2-Portable.zip A8-AI-0.7.2-Source.zip SHA256SUMS.txt
