@@ -92,7 +92,11 @@ func TestNativeStatusMetadataOnly(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("unreadable"), 0000); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(cfg, 0600)
+	defer func() {
+		if err := os.Chmod(cfg, 0600); err != nil {
+			t.Error(err)
+		}
+	}()
 	env["OPENCODE_CONFIG"] = cfg
 	if hint() == "" {
 		t.Fatal("custom config path not detected")

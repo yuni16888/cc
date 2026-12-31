@@ -194,7 +194,11 @@ func TestA8NativeAdapterDefaults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer ag.Stop()
+			defer func() {
+				if err := ag.Stop(); err != nil {
+					t.Error(err)
+				}
+			}()
 			if mode, ok := ag.(interface{ GetMode() string }); !ok || mode.GetMode() != tc.mode {
 				t.Fatal("adapter normalized away its safe mode")
 			}
