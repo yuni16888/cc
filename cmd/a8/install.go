@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
@@ -17,7 +18,7 @@ import (
 	"time"
 )
 
-// Pin both npm release and SRI digest. Updates require a deliberate review
+// Pin npm SRI or GitHub release SHA-256. Updates require a deliberate review
 // of the signed-off package layout, not a network lookup at install time.
 type nativePackage struct{ version, archive, digest, exe string }
 
@@ -29,9 +30,8 @@ var nativePackages = map[string]nativePackage{
 	"codex": {"0.180.0", "@openai/codex/-/codex-0.180.0-win32-x64.tgz",
 		"d2lvL89PG2IqUOoF66EeGOUP9swhXcXDrjcEUqf0oEwa6jUWbGGpi6pnZWugr4UsqsHNcPgMlA5JnHINRH6g0Q==",
 		"vendor/x86_64-pc-windows-msvc/bin/codex.exe"},
-	"opencode": {"1.19.6", "opencode-windows-x64/-/opencode-windows-x64-1.19.6.tgz",
-		"qCh34hNhX4yaNmOfXZXjxbai5Y/HXgTgWKaTk/5TfDEAs+0QWr9OFiebJU/J3tvZnCLktjsEMAXJsoYwKI2mxg==",
-		"bin/opencode.exe"},
+	"opencode": {"2.7.0", "opencode-windows-x64.zip",
+		"f4c6984bf4c2a1992ddaba521ffb6d2010928257b625a73c503f7f793c0dd7fa", "opencode.exe"},
 }
 
 func nativeDir(root, agent string, p nativePackage) string {
@@ -47,21 +47,20 @@ func (d *desktop) binary(agent string) (string, error) {
 		name = "claude.exe"
 	}
 	managed := filepath.Join(nativeDir(d.root, agent, p), p.exe)
-	candidates := []string{managed, filepath.Join(d.bin, name), name}
-	if agent == "claudecode" {
-		if home, err := os.UserHomeDir(); err == nil {
-			candidates = append(candidates, filepath.Join(home, ".local", "bin", name))
-		}
-		if appData := os.Getenv("APPDATA"); filepath.IsAbs(appData) {
-			candidates = append(candidates, filepath.Join(appData, "npm", "node_modules", "@anthropic-ai", "claude-code", "node_modules", "@anthropic-ai", "claude-code-win32-x64", name))
-		}
+	candidates := []string{managed}
+	if agent == "opencode" {
+		// Keep A8 0.7's managed npm installation available until the user
+		// explicitly installs the newer version in its own directory.
+		candidates = append(candidates, filepath.Join(d.root, "agents", "opencode-1.19.6", "bin", name))
 	}
+	candidates = append(candidates, filepath.Join(d.bin, name), name)
 	if agent == "dsh" {
 		candidates = append(candidates, "node.exe")
 	}
+	candidates = append(candidates, extraCLIPaths(agent, name)...)
 	for _, path := range candidates {
 		f, err := exec.LookPath(path)
-		if err != nil || !filepath.IsAbs(f) || !strings.EqualFold(filepath.Ext(f), ".exe") {
+		if err != nil || !filepath.IsAbs(f) || !strings.EqualFold(filepath.Ext(f), ".exe") || desktopOrPlaceholder(f) {
 			continue
 		}
 		if agent == "dsh" && strings.EqualFold(filepath.Base(f), "node.exe") {
@@ -71,10 +70,7 @@ func (d *desktop) binary(agent string) (string, error) {
 		}
 		return f, nil
 	}
-	if agent == "dsh" {
-		return "", errors.New("未找到 DSH。请用向导安装，或检查 dsh.exe、Node.js 和全局 @deepseek-ai/dsh")
-	}
-	return "", fmt.Errorf("未找到 %s。请在向导中安装 Windows x64 版", name)
+	return "", fmt.Errorf("未找到 %[1]s，请在「助手」步骤点「安装 %[1]s」或检查安装位置。", cliNames[agent])
 }
 
 const dshScript = "node_modules/@deepseek-ai/dsh/lib/bin.js"
@@ -89,8 +85,8 @@ func (d *desktop) prefix(agent, binary string) []string {
 	if strings.EqualFold(filepath.Dir(binary), managed) {
 		return []string{filepath.Join(managed, dshScript)}
 	}
-	if appData := os.Getenv("APPDATA"); filepath.IsAbs(appData) {
-		script := filepath.Join(appData, "npm", dshScript)
+	for _, prefix := range npmPrefixes() {
+		script := filepath.Join(prefix, dshScript)
 		if regularScript(script) {
 			return []string{script}
 		}
@@ -116,13 +112,19 @@ func (d *desktop) install(agent string) error {
 		return nil
 	}
 	client := http.Client{Timeout: 15 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Get("https://registry.npmjs.org/" + p.archive)
+	provider, url := "registry.npmjs.org", "https://registry.npmjs.org/"+p.archive
+	if agent == "opencode" {
+		provider = "GitHub"
+		url = "https://github.com/anomalyco/opencode/releases/download/v" + p.version + "/" + p.archive
+		client.CheckRedirect = openCodeReleaseRedirect
+	}
+	resp, err := client.Get(url)
 	if err != nil {
-		return errors.New("下载失败，请检查电脑能否连接 registry.npmjs.org")
+		return fmt.Errorf("下载失败，请检查电脑能否连接 %s", provider)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载失败，npm 返回 HTTP %d", resp.StatusCode)
+		return fmt.Errorf("下载失败，%s 返回 HTTP %d", provider, resp.StatusCode)
 	}
 	return installNative(dir, p, resp.Body)
 }
@@ -137,16 +139,30 @@ func installNative(dir string, p nativePackage, r io.Reader) error {
 		return err
 	}
 	defer os.RemoveAll(temp)
-	f, err := os.Create(filepath.Join(temp, "native.tgz"))
+	f, err := os.Create(filepath.Join(temp, "archive"))
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+	isZip := strings.HasSuffix(p.archive, ".zip")
 	digest := sha512.New()
+	if isZip {
+		digest = sha256.New()
+	}
 	const maxSize = 384 << 20
 	n, err := io.Copy(io.MultiWriter(f, digest), io.LimitReader(r, maxSize+1))
 	if err != nil {
 		return errors.New("下载或写入失败，请检查网络和磁盘空间")
+	}
+	root := filepath.Join(temp, "expanded")
+	if isZip {
+		if n > maxSize || fmt.Sprintf("%x", digest.Sum(nil)) != p.digest {
+			return errors.New("安装包 SHA-256 校验失败，已丢弃文件")
+		}
+		if err = unpackOpenCodeZIP(root, f, n); err != nil {
+			return err
+		}
+		return os.Rename(root, dir)
 	}
 	if n > maxSize || base64.StdEncoding.EncodeToString(digest.Sum(nil)) != p.digest {
 		return errors.New("安装包 SHA-512 校验失败，已丢弃文件")
@@ -159,7 +175,6 @@ func installNative(dir string, p nativePackage, r io.Reader) error {
 		return err
 	}
 	defer z.Close()
-	root := filepath.Join(temp, "expanded")
 	if err = unpackNative(root, z); err != nil {
 		return err
 	}

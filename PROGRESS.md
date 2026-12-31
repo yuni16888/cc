@@ -1,5 +1,9 @@
 # 开发记录
 
+## 0.7.1
+
+桌面发现和连接向导已接入。Codex、DeepSeek Harness、Claude Code 真实本机进程通过模拟 Telegram 收发测试。OpenCode 2.7.0 通过两种协议测试。Windows 带应用的实机确认待做。
+
 ## V0.1
 核对 GitHub 最新正式发布与远端标签，另建未修改的基线工作树运行测试。阅读中文 README、docs/telegram.md、docs/usage.zh-CN.md、管理接口、配置示例、构建标签及适配器。确定单 Bot 单引擎、公开事件和原生历史恢复方案。上游 README 标注 MIT，当前标签未附独立 LICENSE 文件。
 

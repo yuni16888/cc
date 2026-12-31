@@ -1,5 +1,9 @@
 # A8 AI 架构与审计
 
+## 0.7.1 桌面发现
+
+控制台读取当前用户的包注册及已知程序目录，向页面仅返回状态。UseDesktop 保存在加密配置中，工作进程只接收本次执行所需的路径。内置组件使用已有认证。OpenCode 2.x 通过 --standalone 隔离服务，DeepSeek 将 Electron 环境变量限定在子进程。
+
 ## 部署边界
 
 正式版基线为 CC-Connect v1.5.5，提交 `61a3391dfa21fcdce5f60ab21329e6fcdfab5fdb`。保留 `cmd/cc-connect`、插件注册接口、原生引擎与 CLI 适配器。A8 的启动程序只配置、监管和诊断本机引擎，Telegram 增强操作通过 Bot 私聊完成，其他聊天平台使用其原有交互。

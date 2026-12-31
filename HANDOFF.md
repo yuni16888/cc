@@ -1,6 +1,12 @@
-# A8 AI 0.7 开发交接
+# A8 AI 0.7.1 开发交接
 
-## 当前版本
+## 0.7.1 · 当前交接
+
+本地 fix/chatgpt-detection-071，从 a8-v0.7-preview 继续。Windows 控制台、路径、内置组件、配置隔离和测试变更见 cmd/a8、internal/a8、packaging。公开源码分支从 0.7 快照继续，不含其他私有提交。先读本次 TEST_REPORT.md 与 KNOWN_ISSUES.md。
+下一步在可用的真实 Windows 商店应用上逐项确认桌面包检测、内置组件 --version、官方授权、私聊实际回复与锁屏恢复。版本失败时保持原权限并测试独立组件。
+恢复命令为 `git status -sb`、`go test -count=1 ./cmd/a8 ./internal/a8`、`python packaging/check_assistants.py`、`python packaging/a8.py test build package`。构建前安装项目列出的 Go、Python、NSIS 与网页依赖。下文是 0.7 发布前的历史记录。
+
+## 0.7 发布前版本
 
 私有 Windows x64 中文预览版。基线是 chenhg5/cc-connect v1.5.5，提交 61a3391dfa21fcdce5f60ab21329e6fcdfab5fdb。开发分支 release/a8-0.7，上版恢复点 a8-before-07。应用二进制版本 v1.5.5-a8.0.7，来自 cfd3b7b9。归档源码还包括后续测试报告与文档。未上传 GitHub，未对外发布。
 

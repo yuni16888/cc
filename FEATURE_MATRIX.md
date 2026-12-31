@@ -1,5 +1,14 @@
 # A8 AI 功能复用清单
 
+## 0.7.1 增量
+
+|范围|实现与复用|限制|
+|---|---|---|
+|桌面应用|Windows 当前用户包注册和已知目录检查，区分应用、独立组件和内置组件|非标准安装可能漏检|
+|聊天|复用原 App Server、ACP、Claude Code、OpenCode 和 Telegram 长轮询|不读取桌面聊天窗口或私有登录文件|
+|Windows 向导|新配置优先尝试可见的内置组件，手动取消后可用独立组件。下一步检查版本，Codex 已有认证再做状态检查|内置调用实验性，Claude 需独立组件|
+|OpenCode|新增官方 GitHub 2.7.0 ZIP 安装与 SHA256，旧 1.19.6 的安装可继续使用|2.x 会话使用 --standalone，不能承诺桌面任务同步|
+
 基线为 chenhg5/cc-connect v1.5.5，提交 61a3391dfa21fcdce5f60ab21329e6fcdfab5fdb。下表是审计与开发边界，实际验收见 TEST_REPORT.md。
 
 |领域|上游代码与复用方式|增强目标|边界|

@@ -1,3 +1,18 @@
+# A8 AI 0.7.1 中文预览版测试报告
+
+## 本次证据
+
+|测试范围|结果|边界|
+|---|---|---|
+|Go 回归|26 个包通过，末轮 22 个包使用缓存。另单独无缓存运行 cmd/a8 与 internal/a8 通过|Linux，沿用上游 goolm 和 a8_fulltest 构建标签|
+|连接控制台|Playwright 两组脚本通过，包括桌面优先、刷新、明确取消、双版本共存、保存、重新打开、切换助手、认证和权限|真实 Chromium，模拟本机 API|
+|手机消息|TestA8TelegramCodex 的已有环境和自定义接口、TestA8TelegramAssistants 的 DS 和 Claude 均通过|真实本机助手进程，Telegram 和模型服务模拟，不代表账号登录成功|
+|助手服务|Codex 0.180.0、Claude Code 2.1.358、DeepSeek Harness 0.4.0-rc.2、OpenCode 1.19.6 的本机流式测试通过。升级后 OpenCode 2.7.0 的独立运行模式另通过 Chat Completions 和 Anthropic Messages|真实 Linux 程序和本机模拟服务|
+|Windows 程序与组件|x64 交叉编译。Wine 运行控制台测试 34 项通过，2 个归档测试跳过，另在 Linux 使用真实 Windows 归档核对 Codex、Claude Code、Node、OpenCode 解包和校验。Wine 的 OpenCode 2.7.0 版本检查通过|Wine 不是实体 Windows。离线子进程测试首轮使用 0.7 worker|
+|桌面应用|模拟商店包返回值、文件布局、签名判定、ASAR 入口和未识别情况通过，Wine 中未安装桌面应用|未使用真实已登录的桌面应用|
+
+安装器和发布附件的后续检查见对应 GitHub Release。未完成真实个人 Windows 10/11、手机 Telegram、付费模型、网络中断及实际商店版桌面组件联调。版本探测成功不能证明用户账号可用。以下为 0.7 的历史结果。
+
 # A8 AI 0.7 中文预览版测试报告
 
 **结论**　可供个人测试，尚未完成正式版验收。基于 CC-Connect v1.5.5，Windows x64 应用对应提交 cfd3b7b9。压缩包源码还含后续文档与验收记录。测试使用临时项目、假凭据和本机流式服务。没有使用个人 Telegram 账号、官方付费模型、真实中转站或实体 Windows 电脑。

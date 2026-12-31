@@ -70,8 +70,16 @@ func (d *desktop) panel(addr, secret string) http.Handler {
 		var res object
 		var err error
 		switch q.Action {
+		case "bridges":
+			available := map[string]bool{}
+			for agent := range nativePackages {
+				available[agent] = desktopBridge(agent) != ""
+			}
+			res = object{"bundled": available}
+		case "otherCommands":
+			res = object{"commands": otherCommands()}
 		case "authStatus", "login":
-			res, err = d.authAction(q.Action, q.P.Agent)
+			res, err = d.authProfile(q.Action, q.P)
 		case "localInstall":
 			installMu.Lock()
 			err = d.installLocal()
@@ -86,22 +94,11 @@ func (d *desktop) panel(addr, secret string) http.Handler {
 			res = object{"folder": folder}
 		case "version":
 			var path string
-			path, err = d.binary(q.P.Agent)
+			path, err = d.resolve(q.P)
 			if err == nil {
-				limit := 8 * time.Second
-				if q.P.Agent == "dsh" {
-					limit = time.Minute
-				}
-				ctx, cancel := context.WithTimeout(r.Context(), limit)
-				defer cancel()
-				cmd := exec.CommandContext(ctx, path, append(d.prefix(q.P.Agent, path), "--version")...)
-				hidden(cmd)
-				b, e := cmd.Output()
-				if e != nil {
-					err = errors.New("无法读取版本，请检查安装")
-				} else {
-					res = object{"message": strings.TrimSpace(string(b))}
-				}
+				var version string
+				version, err = d.probeVersion(r.Context(), q.P, path)
+				res = object{"message": "组件已响应 · " + version}
 			}
 		default:
 			d.Lock()
@@ -141,15 +138,17 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 			profiles[i].Key = ""
 			profiles[i].Channels = nil
 		}
-		versions := object{}
-		for _, name := range []string{"codex", "claudecode", "dsh", "opencode"} {
+		versions, available := object{}, object{}
+		for name, pkg := range nativePackages {
+			available[name] = pkg.version
 			_, err := d.binary(name)
 			versions[name] = err == nil
 		}
 		d.logMu.Lock()
 		logs := slices.Clone(d.logs)
 		d.logMu.Unlock()
-		return object{"local": d.localStatus(), "profiles": profiles, "user": d.data.User, "selected": d.data.Selected, "auto": d.data.Auto, "running": d.proc != nil, "ready": d.proc != nil && d.proc.addr != "", "logs": logs, "versions": versions}, nil
+		return object{"local": d.localStatus(), "profiles": profiles, "user": d.data.User, "selected": d.data.Selected, "auto": d.data.Auto, "running": d.proc != nil, "ready": d.proc != nil && d.proc.addr != "", "logs": logs, "versions": versions,
+			"desktopApps": detectDesktopApps(), "installVersions": available}, nil
 	case "sessions":
 		return object{"sessions": d.sessions()}, nil
 	case "tasks":
@@ -219,8 +218,26 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 		if exists && (p.Agent != old.Agent || p.Dir != old.Dir || p.Label != old.Label) {
 			return nil, errors.New("更换目录、名称或助手时请新建配置，以保留旧会话")
 		}
-		if _, err := d.binary(p.Agent); err != nil {
+		path, err := d.resolve(p)
+		if err != nil {
 			return nil, err
+		}
+		// Validate before replacing settings or interrupting the active bridge,
+		// even when a user skips a wizard step via the navigation header.
+		if p.HasChannel() {
+			if p.Auth == "existing" && p.Agent == "codex" {
+				status, e := d.authProfile("authStatus", p)
+				if e != nil {
+					return nil, e
+				}
+				if status["needsLogin"] == true {
+					return nil, errors.New("请先在「认证与模型」点「打开官方登录」，完成后再保存。原连接未更改。")
+				}
+			} else if p.UseDesktop || p.Agent == "opencode" {
+				if _, e := d.probeVersion(context.Background(), p, path); e != nil {
+					return nil, e
+				}
+			}
 		}
 		v := d.data
 		v.Profiles = slices.Clone(v.Profiles)
@@ -307,4 +324,15 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 		return nil, errors.New("操作无效")
 	}
 	return nil, nil
+}
+
+// Report only a match for the adapter's default command. A matching
+// filename alone does not identify, authenticate or execute an agent.
+func otherCommands() map[string]bool {
+	found := make(map[string]bool)
+	for _, cmd := range []string{"agy", "copilot", "agent", "devin", "gemini", "iflow", "kimi", "pi", "qodercli", "tmux"} {
+		path, err := exec.LookPath(cmd)
+		found[cmd] = err == nil && filepath.IsAbs(path)
+	}
+	return found
 }

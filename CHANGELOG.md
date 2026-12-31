@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+新增四助手桌面识别、内置组件探测与版本检查。向导缺少独立组件时可在确认后下载。Codex 登录缺失时保留原配置。OpenCode 更新至 2.7.0，保留旧版目录兼容。
+
 ## A8 AI 0.7 中文预览版
 
 - Windows 向导新增 DeepSeek Harness 和 Claude Code，保留 Codex 与 OpenCode。认证方式切换清除原有输入，协议按助手过滤。

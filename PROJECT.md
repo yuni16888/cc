@@ -1,5 +1,7 @@
 # A8 AI
 
+**0.7.1 中文预览版**　以 Telegram 私聊收发为验收目标。公开仓库 yuni16888/cc。上游基线未变。下文保留 0.7 的历史背景。
+
 **0.7 Windows x64 中文预览版**　同一个 Telegram 私聊机器人可以切换已授权的 DS（DeepSeek Harness）、GPT（Codex）、CC（Claude Code）以及 OpenCode 配置。每次一个活动配置，可同时运行多个平台。上游适配器和原有命令保留。新手从 docs/a8-07.md 开始。
 
 Windows x64 上的多平台、多助手连接工具，重点优化本人 Telegram 私聊，基于 chenhg5/cc-connect 的 v1.5.5 稳定版。当前为 0.7 预览分支。核心交付目标是让 iPhone 或 Android 用户通过私聊操控电脑上的真实助手。手机无需浏览器，电脑端使用本机 Edge 应用窗口或默认浏览器。需要网络和可信的模型服务。

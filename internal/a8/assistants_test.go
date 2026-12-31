@@ -61,3 +61,35 @@ func TestA8AssistantIsolation(t *testing.T) {
 		})
 	}
 }
+
+func TestA8DesktopBridge(t *testing.T) {
+	p := Profile{Agent: "dsh", Auth: "existing", UseDesktop: true, Dir: t.TempDir()}
+	x := Envelope{StateDir: t.TempDir(), Binary: filepath.Join(p.Dir, "DeepSeek Harness.exe")}
+	x.Prefix = []string{filepath.Join(p.Dir, "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js")}
+	opts := map[string]any{}
+	if err := p.ValidateAPI(); err != nil {
+		t.Fatal(err)
+	}
+	if err := configureDSH(x, p, opts); err != nil {
+		t.Fatal(err)
+	}
+	cmd := opts["cmd"].([]string)
+	env := opts["env"].(map[string]string)
+	if len(cmd) != 3 || cmd[1] != "--expose-internals" || cmd[2] != x.Prefix[0] || env["ELECTRON_RUN_AS_NODE"] != "1" || env["DSH_PERMISSION_MODE"] != "read-only" {
+		t.Fatal("desktop invocation or permission changed")
+	}
+	x.Prefix[0] = filepath.Join(p.Dir, "foreign.js")
+	if configureDSH(x, p, opts) == nil {
+		t.Fatal("unexpected desktop entry")
+	}
+	for _, p.Agent = range []string{"dsh", "codex", "opencode", "claudecode"} {
+		p.Auth = "custom"
+		if p.ValidateAPI() == nil {
+			t.Fatal("accepted unrelated credentials")
+		}
+		p.Auth = "existing"
+		if (p.ValidateAPI() == nil) != (p.Agent != "claudecode") {
+			t.Fatal(p.Agent)
+		}
+	}
+}

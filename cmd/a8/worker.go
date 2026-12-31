@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -143,9 +144,15 @@ func (d *desktop) start() error {
 	if err := d.checkWorkspace(p.Dir); err != nil {
 		return err
 	}
-	binary, err := d.binary(p.Agent)
+	binary, err := d.resolve(p)
 	if err != nil {
-		return errors.New("未找到助手，请先安装")
+		return err
+	}
+	var componentVersion string
+	if p.UseDesktop || p.Agent == "opencode" {
+		if componentVersion, err = d.probeVersion(context.Background(), p, binary); err != nil {
+			return err
+		}
 	}
 	dir := filepath.Join(d.root, "workspaces", p.ID)
 	if err = os.MkdirAll(dir, 0700); err != nil {
@@ -180,6 +187,13 @@ allow_from = "0"
 		return err
 	}
 	x := a8.Envelope{StateDir: dir, Prefix: d.prefix(p.Agent, binary), Active: p, Token: d.data.Token, User: d.data.User, Control: nonce(32), Binary: binary}
+	if p.UseDesktop && p.Agent == "dsh" {
+		x.Prefix = []string{filepath.Join(filepath.Dir(binary), "resources", "app.asar", bundledDSHScript)}
+	}
+	if p.Agent == "opencode" {
+		match := versionPattern.FindStringSubmatch(componentVersion)
+		x.OpenCodeStandalone = len(match) > 1 && match[1] == "2"
+	}
 	x.FullAllowed = d.data.FullProfile == p.ID
 	if d.data.Local.Enabled && !p.TelegramOff {
 		if err := d.ensureLocal(); err != nil {
@@ -196,7 +210,7 @@ allow_from = "0"
 		if len(x.Targets) > 0 && (t.TelegramOff || t.ID == p.ID) {
 			continue
 		}
-		if _, err := d.binary(t.Agent); err == nil && t.Validate() == nil && d.checkWorkspace(t.Dir) == nil {
+		if _, err := d.resolve(t); err == nil && t.Validate() == nil && d.checkWorkspace(t.Dir) == nil {
 			x.Targets = append(x.Targets, a8.Target{ID: t.ID, Label: t.Label, Dir: t.Dir, Agent: t.Agent})
 		}
 	}

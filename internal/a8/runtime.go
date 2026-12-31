@@ -15,6 +15,7 @@ import (
 )
 
 type Profile struct {
+	UseDesktop                                                bool
 	Auth                                                      string
 	Channels                                                  []Channel
 	TelegramOff                                               bool
@@ -24,6 +25,7 @@ type Profile struct {
 }
 type Target struct{ ID, Label, Agent, Dir string }
 type Envelope struct {
+	OpenCodeStandalone           bool
 	Prefix                       []string
 	StateDir                     string
 	LocalURL, LocalDir           string
@@ -68,6 +70,9 @@ func (p Profile) ValidateAPI() error {
 		return errors.New("不支持的认证方式")
 	}
 	p = p.ResolveAuth()
+	if p.UseDesktop && (p.Auth != "existing" || p.Agent == "claudecode") {
+		return errors.New("桌面组件只支持已有环境，其他认证方式请选择独立组件")
+	}
 	switch p.Agent {
 	case "codex", "opencode", "dsh", "claudecode":
 	default:
@@ -216,6 +221,11 @@ func (x Envelope) Apply(c *config.Config) error {
 		provider := map[string]any{"npm": npm, "name": "A8", "options": map[string]string{"baseURL": strings.TrimRight(p.Base, "/"), "apiKey": "{env:A8_RELAY_KEY}"}, "models": catalog}
 		value, _ := json.Marshal(map[string]any{"provider": map[string]any{"a8": provider}, "permission": map[string]string{"external_directory": "deny", "bash": "ask", "edit": "ask", "webfetch": "ask"}})
 		opts["env"] = map[string]string{"A8_RELAY_KEY": p.Key, "OPENCODE_CONFIG_CONTENT": string(value)}
+	}
+	if p.Agent == "opencode" && x.OpenCodeStandalone {
+		// Keep this profile's provider and permission settings isolated from
+		// any service already running on behalf of the desktop application.
+		opts["cmd"] = []string{x.Binary, "--standalone"}
 	}
 	// No APIKey or BaseURL in the provider. In particular, do not trigger
 	// codex.ensureCodexAuth, which mutates the user's native credentials.

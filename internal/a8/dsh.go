@@ -19,6 +19,14 @@ func configureDSH(x Envelope, p Profile, opts map[string]any) error {
 	delete(opts, "provider")
 	env := map[string]string{"DSH_PERMISSION_MODE": "read-only", "DSH_TELEMETRY_DISABLED": "1"}
 	opts["env"] = env
+	if p.UseDesktop {
+		entry := filepath.Join(filepath.Dir(x.Binary), "resources", "app.asar", "dsh", "node_modules", "@deepseek-ai", "dsh-desktop-host", "lib", "cli.js")
+		if filepath.Base(x.Binary) != "DeepSeek Harness.exe" || len(x.Prefix) != 1 || x.Prefix[0] != entry {
+			return errors.New("桌面组件入口不匹配")
+		}
+		opts["cmd"] = []string{x.Binary, "--expose-internals", entry}
+		env["ELECTRON_RUN_AS_NODE"] = "1"
+	}
 	if !filepath.IsAbs(x.StateDir) || p.Auth != "existing" && (p.Protocol != "chat" || p.Model == "") {
 		return errors.New("DeepSeek Harness 需要本机配置目录，托管模式还需聊天接口和模型")
 	}

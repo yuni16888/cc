@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/chenhg5/cc-connect/internal/a8"
 	"os"
 	"os/exec"
 	"regexp"
@@ -74,12 +75,21 @@ func authSummary(agent string, code int, raw string) authResult {
 }
 
 func (d *desktop) authAction(action, agent string) (object, error) {
+	return d.authProfile(action, a8.Profile{Agent: agent})
+}
+func (d *desktop) authProfile(action string, p a8.Profile) (object, error) {
+	agent := p.Agent
 	if action != "login" && action != "authStatus" {
 		return nil, errors.New("不支持的认证操作")
 	}
-	path, err := d.binary(agent)
+	path, err := d.resolve(p)
 	if err != nil {
 		return nil, err
+	}
+	if p.UseDesktop {
+		if _, e := d.probeVersion(context.Background(), p, path); e != nil {
+			return nil, e
+		}
 	}
 	if agent == "dsh" {
 		if action == "login" {
@@ -129,7 +139,7 @@ func (d *desktop) authAction(action, agent string) (object, error) {
 	state := authSummary(agent, code, string(result))
 	clear(result)
 	if action == "authStatus" {
-		return object{"message": state.message}, nil
+		return object{"message": state.message, "needsLogin": state.canLogin}, nil
 	}
 	if !state.canLogin {
 		return object{"message": state.message + " 为避免覆盖现有配置，未启动登录。"}, nil

@@ -30,9 +30,9 @@ def handle(route):
             new_id = str(len(state['profiles']))
             state['profiles'].append(dict(p, ID=new_id, Key=''))
             state.update(selected=new_id)
-        elif action not in ('state', 'login', 'authStatus', 'models'):
+        elif action not in ('bridges', 'otherCommands', 'version', 'state', 'login', 'authStatus', 'models'):
             errors.append('Unexpected API action: ' + action)
-        obj = dict(state=state, models=dict(models=['alpha', 'beta']))
+        obj = dict(state=state, bridges=dict(bundled=state.get('bundles',{})), otherCommands=dict(commands=dict(gemini=True)), models=dict(models=['alpha', 'beta']))
         route.fulfill(json=obj.get(action, dict(message='模拟检测完成')))
     elif r.url == ORIGIN + '/channels.js':
         route.fulfill(content_type='application/javascript',
@@ -63,6 +63,50 @@ def run(page):
     page.on('dialog', lambda dialog: dialog.accept())
     page.goto(ORIGIN + '/#test')
     page.wait_for_selector('[data-act=edit]')
+    state.update(desktopApps=dict.fromkeys(PROTOCOLS, 'installed'),
+                 installVersions=dict.fromkeys(PROTOCOLS, '1.2.3'))
+    state['versions'] = dict.fromkeys(PROTOCOLS, False)
+    click('refresh')
+    click('go2')
+    assert 'ChatGPT' in page.inner_text('#view')
+    page.locator('summary').filter(has_text='其他上游命令').click()
+    assert '找到同名命令' in page.inner_text('#view')
+    click('new')
+    for k in PROTOCOLS:
+        page.select_option('#Agent', k)
+        assert '已检测到' in page.inner_text('#foundApps')
+        assert '未找到程序' in page.inner_text('#foundApps')
+        assert '1.2.3' in page.inner_text('[data-act=install]')
+        click('version')
+    assert all(x['Action'] in ('state','otherCommands','bridges') for x in calls), calls
+    page.select_option('#Agent','codex')
+    state['bundles'] = dict(codex=True)
+    click('refresh')
+    assert page.is_checked('#UseDesktop') and page.is_hidden('[data-act=install]')
+    click('next')
+    assert calls[-1]['Action']=='version' and calls[-1]['P']['UseDesktop']
+    assert page.is_disabled('#Auth') and page.input_value('#Auth')=='existing'
+    click('prev')
+    state['versions']['codex'] = True
+    click('refresh')
+    assert page.is_checked('#UseDesktop')
+    page.uncheck('#UseDesktop')
+    state['versions']['codex'] = False
+    click('refresh')
+    assert not page.is_checked('#UseDesktop')
+    state['bundles'] = {}
+    state['desktopApps']['codex'] = 'unknown'
+    state['versions'] = dict.fromkeys(PROTOCOLS, True)
+    click('version')
+    assert '无法确认' in page.inner_text('#foundApps')
+    assert '已找到程序' in page.inner_text('#foundApps')
+    assert page.is_hidden('[data-act=install]')
+    assert calls[-1]['Action'] == 'state'
+    click('version')
+    assert calls[-1]['Action'] == 'version'
+    state['desktopApps']['codex'] = 'missing'
+    click('refresh')
+    assert '未检测到' in page.inner_text('#foundApps')
     for index, (agent, choices) in enumerate(PROTOCOLS.items()):
         page.set_viewport_size(dict(width=(1120, 700, 375, 1120)[index], height=800))
         click('go2')
@@ -144,6 +188,22 @@ def run(page):
         print(agent, choices, auth, '同目录添加、认证切换、清除密钥、确认保存通过')
     assert {x['P']['Agent'] for x in calls if x['Action'] == 'login'} == set(PROTOCOLS) - {'dsh'}
     assert all('Key' not in x['P'] for x in calls if x['Action'] not in ('models', 'save'))
+    state['bundles']=dict(codex=True)
+    click('go2')
+    click('refresh')
+    click('new')
+    assert page.is_checked('#UseDesktop')
+    click('next')
+    click('next')
+    assert calls[-1]['Action']=='authStatus' and calls[-1]['P']['UseDesktop']
+    click('next')
+    page.fill('#Dir', PROJECT)
+    page.check('#confirm')
+    click('next')
+    saved=[x for x in calls if x['Action']=='save'][-1]['P']
+    assert saved['UseDesktop'] and saved['Auth']=='existing' and saved['Label']
+    click('edit')
+    assert page.is_checked('#UseDesktop')
     assert not errors, errors
 
 

@@ -347,7 +347,7 @@ data: [DONE]
 `)
 	}))
 	defer relay.Close()
-	env := a8.Envelope{Active: a8.Profile{ID: "0123456789abcdef", Label: "验收", Agent: "opencode", Dir: t.TempDir(), Key: key, Base: relay.URL + "/v1", Protocol: protocol, Model: "a8demo"}, Token: "123456:" + strings.Repeat("x", 32), User: "123456789", Control: strings.Repeat("x", 32), Binary: bin}
+	env := a8.Envelope{OpenCodeStandalone: os.Getenv("A8_TEST_OPENCODE_V2") == "1", Active: a8.Profile{ID: "0123456789abcdef", Label: "验收", Agent: "opencode", Dir: t.TempDir(), Key: key, Base: relay.URL + "/v1", Protocol: protocol, Model: "a8demo"}, Token: "123456:" + strings.Repeat("x", 32), User: "123456789", Control: strings.Repeat("x", 32), Binary: bin}
 	cfg := config.Config{Projects: []config.ProjectConfig{{}}}
 	if err := env.Apply(&cfg); err != nil {
 		t.Fatal(err)

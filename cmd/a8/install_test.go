@@ -33,7 +33,7 @@ func TestA8NativeDigest(t *testing.T) {
 func TestA8NativePackage(t *testing.T) {
 	path := os.Getenv("A8_TEST_ARCHIVES")
 	if path == "" {
-		t.Skip("set A8_TEST_ARCHIVES to the folder of the two official npm archives")
+		t.Skip("set A8_TEST_ARCHIVES to the folder of the official Codex npm archive and OpenCode Windows ZIP")
 	}
 	for _, name := range []string{"codex", "opencode"} {
 		p := nativePackages[name]
