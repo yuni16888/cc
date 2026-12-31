@@ -1,5 +1,7 @@
 # A8 AI
 
+**0.7.2 中文预览版**　上游 CC-Connect v1.5.5。默认沿用本机助手的配置。Telegram 仅是快捷向导入口，原有平台与助手注册不变。每次由 Windows 控制台启用一套配置，支持同一项目同时连接多个平台。下文为历史记录。
+
 **0.7.1 中文预览版**　以 Telegram 私聊收发为验收目标。公开仓库 yuni16888/cc。上游基线未变。下文保留 0.7 的历史背景。
 
 **0.7 Windows x64 中文预览版**　同一个 Telegram 私聊机器人可以切换已授权的 DS（DeepSeek Harness）、GPT（Codex）、CC（Claude Code）以及 OpenCode 配置。每次一个活动配置，可同时运行多个平台。上游适配器和原有命令保留。新手从 docs/a8-07.md 开始。

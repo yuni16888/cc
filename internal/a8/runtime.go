@@ -15,6 +15,7 @@ import (
 )
 
 type Profile struct {
+	NativeFirst                                               bool
 	UseDesktop                                                bool
 	Auth                                                      string
 	Channels                                                  []Channel
@@ -72,6 +73,12 @@ func (p Profile) ValidateAPI() error {
 	p = p.ResolveAuth()
 	if p.UseDesktop && (p.Auth != "existing" || p.Agent == "claudecode") {
 		return errors.New("桌面组件只支持已有环境，其他认证方式请选择独立组件")
+	}
+	if _, ok := NativeAdapters[p.Agent]; ok {
+		if p.Auth != "existing" || p.UseDesktop {
+			return errors.New("此助手仅支持使用本机原有配置")
+		}
+		return nil
 	}
 	switch p.Agent {
 	case "codex", "opencode", "dsh", "claudecode":
@@ -173,7 +180,20 @@ func (x Envelope) Apply(c *config.Config) error {
 	opts := map[string]any{"work_dir": p.Dir, "model": p.Model, "a8": true, "provider": "a8"}
 	models := p.Options()
 	agentType := p.Agent
-	if p.Agent == "dsh" || p.Agent == "claudecode" {
+	if spec, ok := NativeAdapters[p.Agent]; ok {
+		if strings.EqualFold(filepath.Base(x.Binary), "node.exe") {
+			entry, ok := NativeNodeEntries[p.Agent]
+			if !ok || len(x.Prefix) != 1 || !filepath.IsAbs(x.Prefix[0]) ||
+				!strings.HasSuffix(filepath.ToSlash(filepath.Clean(x.Prefix[0])), "/node_modules/"+entry) {
+				return errors.New("缺少有效的本机助手入口")
+			}
+		} else if len(x.Prefix) != 0 {
+			return errors.New("本机助手启动参数无效")
+		}
+		delete(opts, "provider")
+		opts["cmd"] = append([]string{x.Binary}, x.Prefix...)
+		opts["mode"] = spec.Mode
+	} else if p.Agent == "dsh" || p.Agent == "claudecode" {
 		delete(opts, "provider")
 		if p.Agent == "dsh" {
 			agentType = "acp"

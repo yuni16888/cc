@@ -46,7 +46,7 @@ func authSummary(agent string, code int, raw string) authResult {
 	text := strings.ToLower(strings.TrimSpace(authANSI.ReplaceAllString(raw, "")))
 	if agent == "codex" {
 		if code == 1 && text == "not logged in" {
-			return authResult{"Codex 未登录。可在本机启动官方登录。", true}
+			return authResult{"未检测到 Codex 官方登录。使用 CC Switch 或自定义供应商时仍可继续，实际可用性以助手回复为准。", true}
 		}
 		if code == 0 {
 			switch {
@@ -79,6 +79,9 @@ func (d *desktop) authAction(action, agent string) (object, error) {
 }
 func (d *desktop) authProfile(action string, p a8.Profile) (object, error) {
 	agent := p.Agent
+	if _, ok := nativePackages[agent]; !ok {
+		return nil, errors.New("请在原助手管理认证")
+	}
 	if action != "login" && action != "authStatus" {
 		return nil, errors.New("不支持的认证操作")
 	}

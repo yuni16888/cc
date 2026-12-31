@@ -1,5 +1,9 @@
 # A8 AI 架构与审计
 
+## 0.7.2 本机优先
+
+控制台只发现程序与配置线索。新连接将 NativeFirst 存入本机配置，解析、启动和手动认证保持同一程序路径。已有连接延续原优先级。Envelope.Apply 只提供白名单内的程序和参数，交由原版 CreateAgent 构造。原有 PlatformConfigs 负责各平台独立身份与禁用命令，停用 Telegram 不清除其他通道。
+
 ## 0.7.1 桌面发现
 
 控制台读取当前用户的包注册及已知程序目录，向页面仅返回状态。UseDesktop 保存在加密配置中，工作进程只接收本次执行所需的路径。内置组件使用已有认证。OpenCode 2.x 通过 --standalone 隔离服务，DeepSeek 将 Electron 环境变量限定在子进程。

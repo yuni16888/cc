@@ -20,7 +20,7 @@ func TestA8AuthDetection(t *testing.T) {
 		{"claudecode", `{"loggedIn":false}`, "未返回", 1, false},
 		{"claudecode", `{"loggedIn":true}`, "未返回", 1, false},
 		{"claudecode", `unreadable sensitive`, "未返回", 0, false},
-		{"codex", "Not logged in\r\n", "未登录", 1, true},
+		{"codex", "Not logged in\r\n", "未检测到 Codex 官方登录", 1, true},
 		{"codex", "Not logged in", "无法确认", 0, false},
 		{"codex", "Logged in using an API key - sensitive", "API Key", 0, false},
 		{"codex", "Logged in using ChatGPT", "ChatGPT", 0, false},

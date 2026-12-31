@@ -64,6 +64,7 @@ func checkTelegramAgent(t *testing.T, mode string) {
 	messages := make(chan posted, 64)
 	ready := make(chan struct{})
 	var calls atomic.Int32
+	var picked atomic.Value
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if extra {
 			if mobileResponse(t, mode, key, reply, ready, w, r) {
@@ -71,17 +72,29 @@ func checkTelegramAgent(t *testing.T, mode string) {
 			}
 			return
 		}
-		calls.Add(1)
+		turn := calls.Add(1)
+		model, prompt, text := "gpt-5.4", "mobile-task-proof", reply
+		if mode == "ccswitch" {
+			model = nativeTGModel
+			if turn == 2 {
+				model, _ = picked.Load().(string)
+				prompt, text = nativeTGPhrase, nativeTGResponse
+			}
+		}
 		var q struct {
 			Model  string
 			Stream bool
 			Input  json.RawMessage
 		}
-		if r.Method != "POST" || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+key || json.NewDecoder(r.Body).Decode(&q) != nil || q.Model != "gpt-5.4" || !q.Stream || !bytes.Contains(q.Input, []byte("mobile-task-proof")) || bytes.Contains(q.Input, []byte("blocked-fixture")) {
+		if r.Method != "POST" || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+key || json.NewDecoder(r.Body).Decode(&q) != nil || q.Model != model || model == "" || !q.Stream || !bytes.Contains(q.Input, []byte(prompt)) || bytes.Contains(q.Input, []byte("blocked-fixture")) {
 			t.Error("unexpected provider request or missing input isolation")
 			w.WriteHeader(400)
 			return
 		}
+		if mode == "ccswitch" && turn == 2 && (!bytes.Contains(q.Input, []byte("mobile-task-proof")) || !bytes.Contains(q.Input, []byte(reply))) {
+			t.Error("native thread lost prior prompt or answer after Telegram model selection")
+		}
+		t.Logf("authorized loopback Responses request %d, model=%s", turn, q.Model)
 		select {
 		case <-ready:
 		case <-r.Context().Done():
@@ -96,19 +109,23 @@ func checkTelegramAgent(t *testing.T, mode string) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, b)
 			w.(http.Flusher).Flush()
 		}
-		emit("response.created", obj{"response": obj{"id": "resp_test", "status": "in_progress", "output": []obj{}}})
-		item := obj{"type": "message", "id": "msg_test", "role": "assistant", "content": []any{}}
+		responseID, itemID := fmt.Sprintf("resp_test_%d", turn), fmt.Sprintf("msg_test_%d", turn)
+		emit("response.created", obj{"response": obj{"id": responseID, "status": "in_progress", "output": []obj{}}})
+		item := obj{"type": "message", "id": itemID, "role": "assistant", "content": []any{}}
 		emit("response.output_item.added", obj{"item": item, "output_index": 0})
-		emit("response.output_text.delta", obj{"delta": reply, "output_index": 0, "content_index": 0, "item_id": "msg_test"})
-		item["content"] = []obj{{"type": "output_text", "text": reply, "annotations": []any{}}}
+		emit("response.output_text.delta", obj{"delta": text, "output_index": 0, "content_index": 0, "item_id": itemID})
+		item["content"] = []obj{{"type": "output_text", "text": text, "annotations": []any{}}}
 		emit("response.output_item.done", obj{"item": item, "output_index": 0})
-		emit("response.completed", obj{"response": obj{"id": "resp_test", "status": "completed", "output": []obj{item}, "usage": obj{"input_tokens": 20, "output_tokens": 12, "total_tokens": 32}}})
+		emit("response.completed", obj{"response": obj{"id": responseID, "status": "completed", "output": []obj{item}, "usage": obj{"input_tokens": 20, "output_tokens": 12, "total_tokens": 32}}})
 	}))
 	defer relay.Close()
 	x := a8.Envelope{Active: a8.Profile{ID: "0123456789abcdef", Label: "手机验收", Agent: "codex", Protocol: "responses", Dir: dir, Key: key, Base: relay.URL + "/v1", Model: "gpt-5.4"}, Token: "123456:" + strings.Repeat("x", 32), User: strconv.Itoa(owner), Control: strings.Repeat("x", 32), Binary: bin}
 	x.Active.Auth = mode
 	if extra {
 		mobileProfile(t, &x, mode)
+	}
+	if mode == "ccswitch" {
+		nativeSwitchFixture(t, &x, home, relay.URL, key)
 	}
 	if mode == "existing" {
 		t.Setenv("A8_TEST_NATIVE_TG", key)
@@ -132,6 +149,9 @@ wire_api = "responses"
 		t.Fatal(err)
 	}
 	project := cfg.Projects[0]
+	if mode == "ccswitch" && (len(project.Agent.Providers) != 0 || project.Agent.Options["provider"] != nil || project.Agent.Options["env"] != nil || project.Agent.Options["model"] != "") {
+		t.Fatal("A8 replaced the native provider or model")
+	}
 	ag, err := core.CreateAgent(project.Agent.Type, project.Agent.Options)
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +366,7 @@ wire_api = "responses"
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+	var modelMenu posted
 	updates <- message(12, owner, "🧠 模型")
 	for {
 		select {
@@ -354,6 +375,7 @@ wire_api = "responses"
 				if extra && !strings.Contains(m.text+m.markup, x.Active.Model) {
 					t.Fatal("current model missing", m.text)
 				}
+				modelMenu = m
 				goto checked
 			}
 		case <-timeout:
@@ -373,6 +395,39 @@ checked:
 	}
 	if calls.Load() != 1 {
 		t.Errorf("expected one authorized request, got %d", calls.Load())
+	}
+	if mode == "ccswitch" {
+		target := otherNativeModel(t, modelMenu.markup)
+		picked.Store(target)
+		thread := s.GetAgentSessionID()
+		tap(modelMenu, 13, target)
+		sent := false
+		wait := time.After(30 * time.Second)
+		for {
+			select {
+			case m := <-messages:
+				t.Logf("model tap %s %.70s", m.method, m.text)
+				if !sent && strings.Contains(m.text, "模型已切换") && strings.Contains(m.text, target) {
+					sent = true
+					updates <- message(14, owner, nativeTGPhrase)
+				}
+				if sent && strings.Contains(m.text, nativeTGResponse) {
+					for s.Busy() {
+						select {
+						case <-wait:
+							t.Fatal("second turn stalled")
+						case <-time.After(20 * time.Millisecond):
+						}
+					}
+					if calls.Load() != 2 || s.GetAgentSessionID() != thread || s.HistoryLen() != 4 {
+						t.Fatal("model switch lost the native thread or failed to finish")
+					}
+					return
+				}
+			case <-wait:
+				t.Fatalf("TG model switch incomplete: target=%s sent=%v requests=%d", target, sent, calls.Load())
+			}
+		}
 	}
 	// Follow the SDK's real callback data up to the launcher IPC boundary.
 	// The previous inline menu is still actionable. A second reply-keyboard

@@ -39,6 +39,12 @@ func desktopBridge(agent string) string {
 }
 
 func (d *desktop) resolve(p a8.Profile) (string, error) {
+	if _, ok := a8.NativeAdapters[p.Agent]; ok {
+		return localAgent(p.Agent)
+	}
+	if p.PreferLocal() {
+		return d.nativeBinary(p.Agent)
+	}
 	if !p.UseDesktop {
 		return d.binary(p.Agent)
 	}
@@ -56,7 +62,7 @@ func usableVersion(agent string, raw string) bool {
 	if m == nil || agent == "codex" && !strings.HasPrefix(version, "codex-cli ") {
 		return false
 	}
-	return !(agent == "opencode" && m[1] != "1" && m[1] != "2")
+	return agent != "opencode" || m[1] == "1" || m[1] == "2"
 }
 
 func (d *desktop) probeVersion(parent context.Context, p a8.Profile, path string) (string, error) {
@@ -66,7 +72,7 @@ func (d *desktop) probeVersion(parent context.Context, p a8.Profile, path string
 	}
 	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
-	args := d.prefix(p.Agent, path)
+	args := d.launchPrefix(p, path)
 	if p.Agent == "dsh" && p.UseDesktop {
 		args = []string{"--expose-internals", filepath.Join(filepath.Dir(path), "resources", "app.asar", bundledDSHScript)}
 	}
@@ -78,7 +84,7 @@ func (d *desktop) probeVersion(parent context.Context, p a8.Profile, path string
 	hidden(cmd)
 	b, e := cmd.Output()
 	if e != nil {
-		return "", errors.New("Windows 未能运行连接组件。请检查应用版本或选用独立组件，无需更改系统权限。")
+		return "", errors.New("当前组件无法在 Windows 启动。请检查应用版本或选用独立组件，无需更改系统权限。")
 	}
 	if !usableVersion(p.Agent, string(b)) {
 		return "", errors.New("无法确认组件版本兼容性，请选择受支持的独立组件。")

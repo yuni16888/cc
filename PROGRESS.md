@@ -1,5 +1,9 @@
 # 开发记录
 
+## 0.7.2
+
+主分支 feature/native-072。chatgpt_windows 负责配置线索和向导测试，cli_paths 负责助手与 npm 路径，chatgpt_review 负责独立会话和多平台回归。主 Agent 负责控制台、原生参数约束、保存逻辑、审查、构建与交付。最新结果见 TEST_REPORT.md。
+
 ## 0.7.1
 
 桌面发现和连接向导已接入。Codex、DeepSeek Harness、Claude Code 真实本机进程通过模拟 Telegram 收发测试。OpenCode 2.7.0 通过两种协议测试。Windows 带应用的实机确认待做。

@@ -57,7 +57,7 @@ func bundledDSHArchive(path string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	var prefix [4]uint32
 	if err != nil || binary.Read(f, binary.LittleEndian, &prefix) != nil {

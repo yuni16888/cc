@@ -63,19 +63,22 @@ func TestA8OtherCommandsPassive(t *testing.T) {
 	}
 }
 
-func TestA8LoginMissingPreservesProfile(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell fixture")
-	}
+func TestA8NoLoginGate(t *testing.T) {
 	d, p := qaDesktop(t)
 	t.Setenv("PATH", d.bin)
-	cliFixture(t, filepath.Join(d.bin, "codex.exe"), []byte("#!/bin/sh\necho 'Not logged in' >&2\nexit 1\n"))
+	marker := filepath.Join(d.bin, "login-called")
+	cliFixture(t, filepath.Join(d.bin, "codex.exe"), []byte("#!/bin/sh\n: > '"+marker+"'\necho 'Not logged in' >&2\nexit 1\n"))
 	p.Auth = "existing"
-	q := request{Action: "save", User: d.data.User, P: p}
-	if _, err := d.action(q, &pairing{}); err == nil || !strings.Contains(err.Error(), "官方登录") {
-		t.Fatalf("unexpected %v", err)
+	p.NativeFirst = true
+	// Deliberately stop at the unsupported startup setting on non-Windows. Never launch a login.
+	if runtime.GOOS == "windows" {
+		t.Skip("isolated shell fixture")
 	}
-	if d.data.Profiles[0].Auth == "existing" {
-		t.Fatal("overwrote previous credentials")
+	_, err := d.action(request{Action: "save", User: d.data.User, P: p}, &pairing{})
+	if err == nil || !strings.Contains(err.Error(), "登录启动设置失败") {
+		t.Fatal(err)
+	}
+	if _, e := os.Stat(marker); !os.IsNotExist(e) {
+		t.Fatal("tried to run authentication process")
 	}
 }

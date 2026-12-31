@@ -32,7 +32,7 @@ func unpackOpenCodeZIP(root string, data io.ReaderAt, n int64) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	if err = os.Mkdir(root, 0700); err != nil {
 		return err
 	}

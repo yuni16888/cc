@@ -37,7 +37,18 @@ var nativePackages = map[string]nativePackage{
 func nativeDir(root, agent string, p nativePackage) string {
 	return filepath.Join(root, "agents", agent+"-"+p.version)
 }
+
+// Keep existing profiles and advanced provider setups on managed-first
+// resolution. A new local-account profile can explicitly select native-first.
 func (d *desktop) binary(agent string) (string, error) {
+	return d.findBinary(agent, false)
+}
+
+func (d *desktop) nativeBinary(agent string) (string, error) {
+	return d.findBinary(agent, true)
+}
+
+func (d *desktop) findBinary(agent string, nativeFirst bool) (string, error) {
 	p, ok := nativePackages[agent]
 	if !ok {
 		return "", errors.New("不支持的助手")
@@ -46,25 +57,32 @@ func (d *desktop) binary(agent string) (string, error) {
 	if agent == "claudecode" {
 		name = "claude.exe"
 	}
-	managed := filepath.Join(nativeDir(d.root, agent, p), p.exe)
-	candidates := []string{managed}
+	managed := []string{filepath.Join(nativeDir(d.root, agent, p), p.exe)}
 	if agent == "opencode" {
 		// Keep A8 0.7's managed npm installation available until the user
 		// explicitly installs the newer version in its own directory.
-		candidates = append(candidates, filepath.Join(d.root, "agents", "opencode-1.19.6", "bin", name))
+		managed = append(managed, filepath.Join(d.root, "agents", "opencode-1.19.6", "bin", name))
 	}
-	candidates = append(candidates, filepath.Join(d.bin, name), name)
-	if agent == "dsh" {
-		candidates = append(candidates, "node.exe")
+	managed = append(managed, filepath.Join(d.bin, name))
+	prefix := d.prefix
+	var candidates []string
+	if nativeFirst {
+		prefix = d.nativePrefix
+		candidates = append(nativeCLIPaths(agent, name), managed...)
+	} else {
+		candidates = append(managed, name)
+		if agent == "dsh" {
+			candidates = append(candidates, "node.exe")
+		}
+		candidates = append(candidates, extraCLIPaths(agent, name)...)
 	}
-	candidates = append(candidates, extraCLIPaths(agent, name)...)
 	for _, path := range candidates {
 		f, err := exec.LookPath(path)
 		if err != nil || !filepath.IsAbs(f) || !strings.EqualFold(filepath.Ext(f), ".exe") || desktopOrPlaceholder(f) {
 			continue
 		}
 		if agent == "dsh" && strings.EqualFold(filepath.Base(f), "node.exe") {
-			if !regularScript(d.prefix(agent, f)[0]) {
+			if !regularScript(prefix(agent, f)[0]) {
 				continue
 			}
 		}

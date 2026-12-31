@@ -288,3 +288,5 @@ Available tags: `no_acp`, `no_claudecode`, `no_codex`, `no_copilot`, `no_cursor`
 0.6 回归须覆盖一次性授权、过期回调、同项目多平台禁用放宽权限、子线程事件归属和大文件边界。可选组件的固定版本与摘要在 cmd/a8/component.go，变更前核对源码提交和构建记录。使用虚拟凭据，严禁归档 tg-cache。
 
 0.7 的接入、回归和发布要求见 docs/a8-07-plan.md。测试使用临时项目、独立 HOME 和本机模拟服务。新增托管助手必须检查原生恢复失败分支、用户切换助手后授权撤销、令牌与子进程参数隔离。非托管链路维持上游行为。每次更换 CLI 版本先核对官方包和真实握手。
+
+0.7.2 起，新增本机入口只使用上游支持的程序与固定参数。不可用官方登录探测拦截第三方配置，不收集桌面登录缓存。运行 `python packaging/check_assistants.py` 和 `go test -tags 'goolm a8_fulltest' ./internal/a8 ./cmd/a8 ./cmd/cc-connect -run '^TestA8(Native|FullRegistry|PlatformExamples|NoLoginGate)'`，验证三步流程和各平台独立授权。真实账号、模拟服务、程序构造与仅编译分别记录。

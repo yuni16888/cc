@@ -5,17 +5,25 @@
 .probe{display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:4px 0}
 .probe span{color:#c4c4cb}.probe .detected{color:#89dcb0}
 #agentHint{margin-top:8px}#foundApps small{color:#c4c4cb}
+#advanced{border-top:1px solid var(--line);padding-top:14px;margin-top:22px}
+#advanced>summary{cursor:pointer;color:var(--gold);font-weight:600}
+#quickStatus{margin:15px 0 8px;padding:13px 16px;border-radius:10px;background:#161719}
+#quickStatus strong{color:#90dab2}#quickStatus small{display:block;margin-top:4px}
+#quickStatus .missing{color:var(--gold)}
+.step button:disabled{cursor:default;opacity:.65}
 </style>
-<aside><div class="brand"><b>A8</b>AI</div><nav style="display:contents" id="nav"></nav><small>v0.7.1 预览版<br>Windows · x64</small></aside>
+<aside><div class="brand"><b>A8</b>AI</div><nav style="display:contents" id="nav"></nav><small>v0.7.2 预览版<br>Windows · x64</small></aside>
 <main><header><div><div class="eyebrow">A8 AI　/　本机控制台</div><h1 id="title">正在连接</h1></div><div class="row"><span class="status" id="status"></span><button data-act="refresh">刷新</button></div></header>
 <section id="view"></section>
 <section hidden id="wizard"><div class="step" id="steps"></div><div class="box">
-<div class="stage"><h2>选择电脑上的助手</h2><p>自动检查当前 Windows 用户的安装情况。检测不会下载软件或登录账号。</p>
-<label>助手</label><select id="Agent"><option value="codex">ChatGPT · Codex</option><option value="dsh">DS · DeepSeek Harness</option><option value="claudecode">Claude · Claude Code</option><option value="opencode">OpenCode</option></select><div id="foundApps" aria-live="polite"></div><label id="bridgeChoice" hidden><input type="checkbox" id="UseDesktop"> 使用桌面版内置组件（实验性）</label><p id="agentHint"></p><details><summary>了解助手能力</summary><p id="capability"></p></details>
+<div class="stage"><h2>选择本机助手</h2><p>沿用助手已有的登录、模型和中转站设置。用 CC Switch 切换好后，直接点「下一步」。</p>
+<label>助手</label><select id="Agent"><option value="codex">ChatGPT · Codex</option><option value="dsh">DS · DeepSeek Harness</option><option value="claudecode">Claude · Claude Code</option><option value="opencode">OpenCode</option></select><div id="quickStatus" role="status"></div>
+<details id="advanced"><summary>高级设置</summary>
+<div id="foundApps" aria-live="polite"></div><label id="bridgeChoice" hidden><input type="checkbox" id="UseDesktop"> 使用桌面版内置组件（实验性）</label><p id="agentHint"></p><p id="capability"></p>
 <div class="row"><button data-act="version">检测版本</button><button data-act="install">安装助手</button></div>
-<label>配置名称</label><input id="Label" maxlength="32" placeholder="例如 我的项目 DS"><p>同一项目可新建多套配置，分别使用不同助手或中转站。</p></div>
-<div class="stage"><h2>选择认证方式</h2>
-<label>助手认证</label><select id="Auth"><option value="existing">使用已有登录账号</option><option value="official">使用官方 API Key</option><option value="custom">使用自定义中转站</option></select>
+<label>配置名称</label><input id="Label" maxlength="32" placeholder="例如 我的项目 DS"><p>留空将自动命名。同一项目可以添加多个助手。</p>
+<div id="authSettings"><h3>认证与模型</h3>
+<label>助手认证</label><select id="Auth"><option value="existing">沿用本机助手配置</option><option value="official">使用官方 API Key</option><option value="custom">使用自定义中转站</option></select>
 <p id="authHint"></p><div id="native"><p id="nativeHelp">沿用当前 Windows 用户的助手配置、登录和环境变量。不会读取账号密码。官方登录在本机助手窗口完成。</p><div class="row"><button data-act="authStatus">检测认证状态</button><button data-act="login">打开官方登录</button></div><p id="authResult"></p></div>
 <div id="apiFields"><p>只使用你信任的服务。流式与工具测试会发送小额计费请求。</p>
 <label>接口协议</label><select id="Protocol"><option value="responses">OpenAI Responses</option><option value="chat">Chat Completions</option><option value="messages">Anthropic Messages</option></select>
@@ -24,11 +32,11 @@
 </div><label id="modelLabel">默认模型 ID</label><div class="row"><input id="Model" list="catalog" placeholder="服务商提供的准确名称"><button data-act="models">获取模型</button></div><datalist id="catalog"></datalist>
 <div id="apiExtras"><label id="modelsLabel">可选模型和别名</label><textarea rows="3" id="Models" placeholder="每行填写 模型ID=中文别名"></textarea>
 <details><summary>可选费用估算与单轮提醒</summary><p>仅按默认模型估算非缓存输入和输出。留空关闭，不含额外收费。中转站账单为准。</p><div class="grid"><div><label>输入单价（元 / 百万 Token）</label><input type="number" id="InputRate" min="0" step="any"></div><div><label>输出单价（元 / 百万 Token）</label><input type="number" id="OutputRate" min="0" step="any"></div></div><label>单轮达到多少元在任务卡提示</label><input type="number" id="Alert" min="0" step="any"></details>
-<div class="row actions"><button data-act="stream">测试流式回答</button><button data-act="tools">测试工具调用</button></div></div></div>
-<div class="stage"><h2>绑定本人 Telegram</h2><label><input type="checkbox" id="TelegramOff"> 本配置不启用 Telegram，保存后在「聊天平台」管理其他连接</label><p>在手机的 @BotFather 创建专用 Bot。配对前请停止其他轮询程序。配对会确认该 Bot 早于配对码的更新。</p>
+<div class="row actions"><button data-act="stream">测试流式回答</button><button data-act="tools">测试工具调用</button></div></div></div></details></div>
+<div class="stage"><h2>绑定本人 Telegram</h2><label><input type="checkbox" id="TelegramOff"> 只用飞书、微信、QQ 等其他平台，保存后在「聊天平台」中配置</label><div id="pairForm"><p>在手机的 @BotFather 创建专用 Bot。配对前请停止其他轮询程序。配对会确认该 Bot 早于配对码的更新。</p>
 <label>Bot Token</label><input id="Token" type="password" autocomplete="new-password" placeholder="已绑定时留空沿用">
 <div class="row actions"><button data-act="bot">获取配对码</button><button data-act="pair">读取本人 ID</button></div>
-<p id="pairInfo"></p><h3 id="user"></h3></div>
+<p id="pairInfo"></p><h3 id="user"></h3></div></div>
 <div class="stage"><h2>授权项目并启动</h2><p>仅授权本人拥有的独立项目目录。不要选择系统盘根目录、个人主目录或包含密钥的文件夹。</p>
 <label>Windows 项目目录</label><div class="row"><input id="Dir" placeholder="D:\Projects\MyApp"><button data-act="folder">选择目录</button></div>
 <div class="item" id="summary"></div>
@@ -44,19 +52,33 @@
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const key=location.hash.slice(1)||sessionStorage.a8;history.replaceState(null,'','/');sessionStorage.a8=key;
 const names=['首页','Telegram 管理','助手管理','中转站','模型','项目','会话','任务','统计','日志','安全设置','聊天平台'],icons=['⌂','✈','◎','⇄','◇','▤','◫','☷','▥','≡','⚙','✉'],fields=['Auth','Label','Agent','Base','Protocol','Key','Model','Models','Dir'];
-let manualBridge=false,bundled={},S={},current=0,step=0,id='',user='',timer,busy=false;
+let manualBridge=false,nativeFirst=true,localAgents={},evidence={},bundled={},S={},current=0,step=0,id='',user='',timer,busy=false;
 function toast(msg,bad=false){clearTimeout(timer);$('notice').className=bad?'bad':'';$('notice').textContent=msg;timer=setTimeout(()=>$('notice').textContent='',bad?15000:6500)}
 function btn(a,t,cls=''){return '<button class="'+cls+'" data-act="'+a+'">'+t+'</button>'}
 function box(title,body){return '<div class="box"><h2>'+title+'</h2>'+body+'</div>'}
 async function api(Action,extra={}){
- const P={ID:id,UseDesktop:$('UseDesktop').checked,TelegramOff:$('TelegramOff').checked,Silent:$('Silent').checked};if(Action==='save')for(const k of ['InputRate','OutputRate','Alert'])P[k]=Number($(k).value);if(['save','models','stream','tools'].includes(Action)){for(const k of fields)P[k]=$(k).value}else if(['authStatus','login','version','install'].includes(Action))P.Agent=$('Agent').value;
+ const P={ID:id,NativeFirst:nativeFirst&&$('Auth').value==='existing',UseDesktop:$('UseDesktop').checked,TelegramOff:$('TelegramOff').checked,Silent:$('Silent').checked};if(Action==='save')for(const k of ['InputRate','OutputRate','Alert'])P[k]=Number($(k).value);if(['save','models','stream','tools'].includes(Action)){for(const k of fields)P[k]=$(k).value}else if(['authStatus','login','version','install'].includes(Action)){P.Agent=$('Agent').value;P.Auth=$('Auth').value}
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-A8':key},body:JSON.stringify({Action,P,...extra,Token:['save','bot','pair'].includes(Action)?$('Token').value:'',User:user,Auto:$('Auto').checked})});
  if(!r.ok)throw Error('本机连接已失效，请从托盘重新打开控制台');const obj=await r.json();if(obj.error)throw Error(obj.error);return obj
 }
 async function detectBridges(){
- bundled=(await api('bridges')).bundled||{};
+ const data=await api('bridges');
+ bundled=data.bundled||{};evidence=data.evidence||{};localAgents=data.localAgents||{};
+ for(const [k,label] of Object.entries(localAgents)){
+  if(!assistants[k])$('Agent').add(new Option(label,k));
+  assistants[k]={name:label,protocols:[],local:true,hint:'使用原版适配器和本机配置。工具权限取决于助手自身的非交互模式。'}
+ }
+}
+function preferDesktop(k){return !!bundled[k]&&!S.versions[k]}
+function available(k){return !!(S.versions[k]||localAgents[k]||bundled[k])}
+function bestAgent(){
+ const keys=Object.keys(assistants);
+ return keys.find(k=>available(k)&&evidence[k])||keys.find(available)||keys.find(k=>evidence[k]||S.desktopApps?.[k]==='installed')||'codex'
+}
+function refreshChoice(){
  const k=$('Agent').value;
- if(current===-1&&!id&&!manualBridge&&step===0&&$('Auth').value==='existing')setBridge(!!bundled[k])
+ if(!id&&!manualBridge&&step===0&&$('Auth').value==='existing')setBridge(preferDesktop(k));
+ agent()
 }
 async function state(){
  S=await api('state');S.profiles??=[];S.logs??=[];
@@ -78,8 +100,8 @@ const components={
 function probe(label,ok,text){
  return '<div class="probe">'+esc(label)+'<span class="'+(ok?'detected':'')+'">'+esc(text)+'</span></div>'
 }
-function foundApps(k){
- const [app,cli]=components[k], status=S.desktopApps?.[k], found=!!S.versions[k];
+function foundApps(k,found=!!S.versions[k]){
+ const [app,cli]=components[k], status=S.desktopApps?.[k];
  const desktop={installed:'已检测到',missing:'未检测到',unsupported:'仅检测命令行组件'}[status]||'无法确认';
  return probe(app,status==='installed',desktop)+(bundled[k]?probe('内置连接组件',true,'已找到，需检测版本'):'')+probe(cli+' · 独立组件',found,found?'已找到程序':'未找到程序')
 }
@@ -89,11 +111,16 @@ function inventory(){
 async function otherAgents(){
  const r=await api('otherCommands');
  const labels={agy:'Antigravity',copilot:'GitHub Copilot',agent:'Cursor',devin:'Devin',gemini:'Gemini',iflow:'iFlow',kimi:'Kimi',pi:'Pi',qodercli:'Qoder',tmux:'tmux'};
- return '<details><summary>其他上游命令</summary><p>仅查找系统路径中的同名命令，未验证身份或登录。需按上游说明单独配置。</p>'+
+ return '<details><summary>其他上游命令</summary><p>仅查找系统路径中的同名命令，未验证身份或登录。支持快捷接入的助手会出现在新建连接的列表中。</p>'+
  Object.entries(labels).map(([cmd,name])=>probe(name+' · '+cmd,r.commands?.[cmd],r.commands?.[cmd]?'找到同名命令':'未找到')).join('')+
  '<p>通用 ACP 需指定命令，Reasonix 需填写服务地址。</p></details>'
 }
-function useBridge(k){return $('UseDesktop').checked?bundled[k]:S.versions[k]}
+function useBridge(k){
+ if($('UseDesktop').checked)return bundled[k];
+ if(assistants[k]?.local)return localAgents[k];
+ const versions=nativeFirst&&$('Auth').value==='existing'?S.versions:(S.managedVersions||S.versions);
+ return versions[k]
+}
 function setBridge(value){
  $('UseDesktop').checked=!!value;
  $('Auth').disabled=!!value;
@@ -101,18 +128,23 @@ function setBridge(value){
 }
 $('UseDesktop').onchange=()=>{manualBridge=true;clearModelFields();setBridge($('UseDesktop').checked);agent()};
 function showDetection(){
- const k=$('Agent').value,cli=components[k][1],found=useBridge(k),version=S.installVersions?.[k];
- $('foundApps').innerHTML=foundApps(k);
+ const k=$('Agent').value,cli=components[k]?.[1]||nameOf(k),found=useBridge(k),version=S.installVersions?.[k],local=!!assistants[k]?.local;
+ const desktop=$('UseDesktop').checked, configured=evidence[k], existing=$('Auth').value==='existing';
+ const primary=found?(desktop?'发现桌面内置组件':'已找到本机助手'):'需要连接组件';
+ const detail=found?(existing?(configured||'由助手使用本机配置，首次回复后确认可用'):'使用高级设置中的认证方式'):
+  (local?'请检查助手安装后刷新。':desktop?'请在高级设置中取消内置组件并重试。':'点「下一步」可确认安装 '+cli+'，不会替换原应用。');
+ $('quickStatus').innerHTML='<strong class="'+(found?'':'missing')+'">'+esc(primary)+'</strong><small>'+esc(detail)+'</small>';
+ $('foundApps').innerHTML=local?probe(cli,found,found?'已找到程序':'未找到程序'):foundApps(k,desktop?S.versions[k]:!!found);
+ $('authSettings').hidden=local;
  const install=document.querySelector('[data-act=install]');
  install.textContent='安装 '+cli+(version?' '+version:'');
- install.hidden=!!found||$('UseDesktop').checked;
- $('bridgeChoice').hidden=!bundled[k]&&!$('UseDesktop').checked;
- document.querySelector('[data-act=version]').textContent=found?'检测版本':'重新检测';
- $('agentHint').textContent=$('UseDesktop').checked?
-  '将尝试用桌面版自带的组件在 Telegram 聊天。无法读取当前窗口的对话。若系统不允许，请取消勾选，使用独立组件。':
-  found?'将使用电脑上已有的 '+cli+'。无需输入命令，下一步会检查版本。':
-  (S.desktopApps?.[k]==='installed'?'已找到桌面版，未找到可直接使用的连接组件。':'')+
-  '点「下一步」可下载官方 '+cli+'，用于 Telegram 聊天。不会替换桌面应用。'+(k==='dsh'?'同时下载独立的 Node.js 和依赖。':'');
+ install.hidden=local||!!found||desktop;
+ $('bridgeChoice').hidden=local||(!bundled[k]&&!desktop);
+ const versionBtn=document.querySelector('[data-act=version]');
+ versionBtn.hidden=local;
+ versionBtn.textContent=found?'检测版本':'重新检测';
+ $('agentHint').textContent=desktop?'桌面内置组件为实验性功能。如果系统不允许调用，请取消勾选重试。':
+  local?'仅使用现有安装，不下载组件。':'电脑上可调用的程序与桌面应用单独检测。A8 不同步桌面窗口。';
 }
 function clearModelFields(){
  for(const k of ['Base','Key','Model','Models','authResult']){
@@ -127,37 +159,44 @@ function authentication(){
  $('Model').placeholder=ds?(native?'建议留空，沿用已有 ACP 模型':'例如 deepseek-v4-flash'):a==='opencode'&&native?'供应商/模型':'服务商提供的准确名称';
  document.querySelector('[data-act=login]').hidden=ds;
  document.querySelector('[data-act=authStatus]').textContent=ds?'检查环境变量':'检测认证状态';
- $('nativeHelp').textContent=a==='codex'?'先检测 Codex 的认证状态。可沿用本机已有的 Codex 登录，未登录时再点「打开官方登录」使用 ChatGPT 账号。桌面应用的安装状态不能证明已登录。':ds?'沿用本机 ACP 配置和凭据，可能与网页版不同。请在电脑检查助手原有的会话记录与数据共享设置。':'沿用当前 Windows 用户的助手配置、登录和环境变量。官方登录仅在本机完成。';
+ $('nativeHelp').textContent=a==='codex'?'使用 CC Switch 时保留本机设置即可。官方登录状态不能判断中转站是否可用。只有使用官方账号时才需要打开登录。':ds?'沿用本机 ACP 配置和凭据，可能与网页版不同。请在电脑检查助手原有的会话记录与数据共享设置。':'沿用当前 Windows 用户的助手配置、登录和环境变量。官方登录仅在本机完成。';
  $('authHint').textContent=ds?'DS 使用独立的 ACP 会话。已有模式可使用本机环境，官方与中转模式使用此配置的独立目录。':cc?'CC 使用 Anthropic Messages。中转地址应包含 /v1，必须兼容 Claude Code 所需的工具和流式事件。':'';
  $('Models').hidden=ds&&official;$('modelsLabel').hidden=$('Models').hidden;
  $('modelsLabel').textContent=ds?'可用模型 ID，每行一个':'可选模型和别名';
  $('Models').placeholder=ds?'每行填写一个模型 ID':'每行填写 模型ID=中文别名';
  if(official)$('Base').value=ds?'https://api.deepseek.com':$('Protocol').value==='messages'?'https://api.anthropic.com/v1':'https://api.openai.com/v1'
 }
-$('Auth').onchange=()=>{clearModelFields();authentication()};
+$('Auth').onchange=()=>{clearModelFields();authentication();showDetection()};
 $('Protocol').onchange=()=>{clearModelFields();authentication()};
 function agent(){
  const key=$('Agent').value, spec=assistants[key];
+ if(spec.local){$('Auth').value='existing';$('Auth').disabled=true;showDetection();$('capability').textContent=spec.hint;return}
  for(const o of $('Protocol').options)o.disabled=!spec.protocols.includes(o.value);
  if(!spec.protocols.includes($('Protocol').value))$('Protocol').value=spec.protocols[0];
  authentication();showDetection();$('capability').textContent=spec.hint;
 }
 function wizard(p={},s=0){
- current=-1;id=p.ID||'';user=S.user||'';$('title').textContent=id?'编辑配置':'新建连接';$('wizard').hidden=false;$('view').hidden=true;
- for(const k of [...fields,'InputRate','OutputRate','Alert'])$(k).value=p[k]||({Auth:id?'custom':'existing',Agent:'codex',Protocol:'responses'}[k]||'');
+ if(p.Agent&&!assistants[p.Agent]){assistants[p.Agent]={name:p.Agent,local:true,protocols:[],hint:'未找到已保存的助手，请检查安装并刷新。'};$('Agent').add(new Option(p.Agent,p.Agent))}
+ autoLabel='';current=-1;id=p.ID||'';nativeFirst=!id||!!p.NativeFirst;user=S.user||'';$('title').textContent=id?'编辑配置':'新建连接';$('wizard').hidden=false;$('view').hidden=true;
+ for(const k of [...fields,'InputRate','OutputRate','Alert'])$(k).value=p[k]||({Auth:id?'custom':'existing',Agent:bestAgent(),Protocol:'responses'}[k]||'');
  for(const k of ['Agent','Label','Dir'])$(k).disabled=!!id;
- manualBridge=false;$('authResult').textContent='';setBridge(id?p.UseDesktop:bundled[$('Agent').value]);$('Token').value='';$('pairInfo').textContent='';$('catalog').replaceChildren();$('Auto').checked=S.auto;$('TelegramOff').checked=!!p.TelegramOff;$('Silent').checked=!!p.Silent;$('confirm').checked=false;agent();stage(s)
+ manualBridge=false;$('authResult').textContent='';setBridge(id?p.UseDesktop:preferDesktop($('Agent').value));$('advanced').open=s===1||$('Auth').value!=='existing'||!!p.Model;$('Token').value='';$('pairInfo').textContent='';$('catalog').replaceChildren();$('Auto').checked=S.auto;$('TelegramOff').checked=!!p.TelegramOff;$('Silent').checked=!!p.Silent;$('confirm').checked=false;agent();stage(s===1?0:s)
 }
+const stages=[0,2,3];
+$('TelegramOff').onchange=()=>{$('pairForm').hidden=$('TelegramOff').checked};
 function stage(s){
- step=s;$('steps').innerHTML=['助手','认证与模型','Telegram','项目授权'].map((n,i)=>btn('step'+i,'0'+(i+1)+'　'+n,i===s?'sel':'')).join('');
- [...document.querySelectorAll('.stage')].forEach((el,i)=>el.hidden=i!==s);
- $('prev').hidden=!s;$('next').textContent=s===3?'保存并启动':'下一步';
+ if(!stages.includes(s))return;
+ step=s;const at=stages.indexOf(s);
+ $('steps').innerHTML=['助手','Telegram','项目'].map((n,i)=>'<button '+(i>at?'disabled':'')+' class="'+(at===i?'sel':'')+'" data-act="step'+stages[i]+'">0'+(i+1)+'　'+n+'</button>').join('');
+ [...document.querySelectorAll('.stage')].forEach((el,i)=>el.hidden=i!==at);
+ $('prev').hidden=!at;$('next').textContent=s===3?'保存并启动':'下一步';
+ $('pairForm').hidden=$('TelegramOff').checked;
  $('user').textContent=user?'数字 ID　'+user:'尚未配对';
- $('summary').textContent=[$('Label').value,$('Agent').value,$('UseDesktop').checked?'桌面内置':'独立组件',$('Model').value,$('TelegramOff').checked?'Telegram 已停用':'Telegram '+(user||'未绑定')].join('　·　')
+ $('summary').textContent=[$('Label').value,nameOf($('Agent').value),$('Auth').value==='existing'?'沿用本机配置':'高级认证',$('Model').value,$('TelegramOff').checked?'Telegram 已停用':'Telegram '+(user||'未绑定')].filter(Boolean).join('　·　')
 }
 async function view(i){
  current=i;$('Token').value='';$('Key').value='';$('wizard').hidden=true;$('view').hidden=false;$('title').textContent=names[i];
- [...$('nav').children].forEach((el,j)=>el.className=j===i?'on':'');
+ [...$('nav').children].forEach(el=>el.className=el.dataset.act==='go'+i?'on':'');
  const p=S.profiles.find(x=>x.ID===S.selected),manage=btn('new','新建配置','primary'),edit=p?btn('edit','编辑当前配置'):'';
  const controls= (S.running?btn('restart','重启连接')+btn('stop','停止连接'):p?btn('start','启动连接','primary'):'');
  let h='';
@@ -209,7 +248,7 @@ async function run(a,profile){
 
  if(a.startsWith('go'))return view(+a.slice(2));
  if(a.startsWith('step'))return stage(+a.slice(4));
- if(a==='refresh'){await detectBridges();await state();if(current<0){agent();return}return view(current)}
+ if(a==='refresh'){await detectBridges();await state();if(current<0){refreshChoice();return}return view(current)}
  if(a==='new')return wizard();
  if(a.startsWith('addAgent')){
   const src=S.profiles[+a.slice(8)];
@@ -219,43 +258,45 @@ async function run(a,profile){
  if(a==='edit')return wizard(S.profiles.find(x=>x.ID===S.selected),current===1?2:current===10?3:0);
  if(a.startsWith('choose'))return wizard(S.profiles[+a.slice(6)],current===3||current===4?1:0);
  if(a.startsWith('remove')){id=S.profiles[+a.slice(6)].ID;a='remove'}
- if(a==='prev')return stage(step-1);
+ if(a==='prev')return stage(step===3?2:0);
  if(a==='next'){
   if(step===0){
    const k=$('Agent').value;
    if(!useBridge(k)){
+    if(assistants[k].local)throw Error('请先安装对应的本机助手并刷新。');
     if($('UseDesktop').checked)throw Error('内置组件不可用，请刷新或取消勾选。');
     await run('install');
-    if(!S.versions[k]||k!==$('Agent').value)return
+    if(!useBridge(k)||k!==$('Agent').value)return
    }
-   const mode=$('UseDesktop').checked;
-   toast('正在检查是否能运行连接组件…');
-   const check=await api('version');
-   if(k!==$('Agent').value||mode!==$('UseDesktop').checked)return;
-   toast(check.message);
-   if(!$('Label').value.trim())$('Label').value=nameOf(k).replace(' · ',' ')+' '+(S.profiles.length+1)
+   if($('UseDesktop').checked||k==='opencode'){
+    toast('正在检查连接组件…');
+    try{await api('version')}catch(e){$('advanced').open=true;throw e}
+    if(k!==$('Agent').value)return
+   }
+   if(!$('Label').value.trim()){
+    const label=nameOf(k).replace(/[^a-zA-Z0-9一-鿿 _-]/g,'').replace(/ +/g,' ').trim().slice(0,24);
+    let n=1;while(S.profiles.some(p=>p.Label===label+' '+n))n++;
+    $('Label').value=autoLabel=label+' '+n
+   }
+   return stage(2)
   }
-  if(step===1&&$('Agent').value==='codex'&&$('Auth').value==='existing'){
-   toast('正在核对本机 Codex 登录…');
-   const r=await api('authStatus');
-   $('authResult').textContent=r.message;
-   if(r.needsLogin)return toast('请点「打开官方登录」，使用 ChatGPT 账号授权后再继续。',true);
-   toast(r.message);
+  if(step===2){
+   if(!user&&!$('TelegramOff').checked)throw Error('请先获取配对码，在手机发送后点「读取本人 ID」。');
+   return stage(3)
   }
-  if(step<3)return stage(step+1);
   if(!$('confirm').checked||(!user&&!$('TelegramOff').checked))throw Error('请先完成手机配对并勾选本机确认');if(S.running&&!confirm('保存将重启连接并中断当前任务，确认继续？'))return;a='save'
  }
  if(['clear','remove','unbind','restart','stop'].includes(a)&&!confirm(({clear:'确认永久清除所有 A8 配置和桥接会话？原生助手与项目文件将保留。',remove:'停止连接并移除此配置？旧桥接数据将保留到执行安全清理。',unbind:'确认停止并解绑？中转站和桥接历史将保留。'})[a]||'当前任务可能中断，确认继续？'))return;
  if(a==='version'){
   const key=$('Agent').value, check=!!useBridge(key), desktop=$('UseDesktop').checked;
-  await detectBridges();await state();agent();
+  await detectBridges();await state();refreshChoice();
   if(desktop!==$('UseDesktop').checked||key!==$('Agent').value||!check||!useBridge(key))return toast('已重新检测，结果见助手下方。未安装或更改任何程序。')
  }
  if(a==='install'){
   const k=$('Agent').value;
   await state();showDetection();
   if(k!==$('Agent').value||$('UseDesktop').checked)return;
-  if(S.versions[k])return toast('已找到程序，无需重复安装。');
+  if(useBridge(k))return toast('已找到程序，无需重复安装。');
   if(!confirm('将下载并校验 '+components[k][1]+' '+S.installVersions[k]+'，仅安装到 A8 AI 的用户目录。不会替换桌面应用或更改登录。'+(k==='dsh'?'同时下载独立的 Node.js 和依赖。':'')))return
  }
  if(a==='login'&&!confirm('将在电脑打开官方登录入口。请核对 CLI 提示，不要向机器人发送验证码或密钥。'))return;
@@ -268,9 +309,10 @@ async function run(a,profile){
  if(a==='folder'){if(r.folder)$('Dir').value=r.folder;return}
  if(a==='models'){$('catalog').replaceChildren(...r.models.map(m=>new Option(m,m)));if(!$('Model').value)$('Model').value=r.models[0]||'';if(!$('Models').hidden&&!$('Models').value)$('Models').value=r.models.slice(0,60).join('\n');toast('已获取 '+r.models.length+' 个模型，请核对并精简清单');return}
  if(['version','stream','tools'].includes(a))return;
- await state();if(a==='install'){agent();toast('安装完成，请点「检测版本」确认能否运行。');return}await view(0)
+ await state();if(a==='install'){agent();toast('组件已安装，可继续绑定。');return}await view(a==='save'&&$('TelegramOff').checked?11:0)
 }
-$('Agent').onchange=()=>{const k=$('Agent').value;manualBridge=false;setBridge(bundled[k]);clearModelFields();agent()};$('nav').innerHTML=names.map((n,i)=>btn('go'+i,'<i>'+icons[i]+'</i>'+n)).join('');
+let autoLabel='';
+$('Agent').onchange=()=>{const k=$('Agent').value;manualBridge=false;setBridge(preferDesktop(k));$('Auth').value='existing';if($('Label').value===autoLabel)$('Label').value='';clearModelFields();agent()};$('nav').innerHTML=[0,1,11,2,3,4,5,6,7,8,9,10].map(i=>btn('go'+i,'<i>'+icons[i]+'</i>'+names[i])).join('');
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!b.dataset.act||busy)return;busy=true;b.disabled=true;try{await run(b.dataset.act,b.dataset.profile)}catch(e){toast(e.message,true)}finally{busy=false;b.disabled=false}});
 Promise.all([detectBridges(),state()]).then(()=>S.profiles.length?view(0):wizard()).catch(e=>toast(e.message,true));
 setInterval(async()=>{if(!busy&&!document.hidden){try{await state();if(current===-1&&step===0)showDetection();if(current===0||current>=6&&current<=9)await view(current)}catch{ $('status').textContent='控制台已断开' }}},7000)

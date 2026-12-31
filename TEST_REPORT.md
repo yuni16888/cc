@@ -1,6 +1,21 @@
-# A8 AI 0.7.1 中文预览版测试报告
+# A8 AI 0.7.2 中文预览版测试报告
 
-## 本次证据
+## 0.7.2 测试范围
+
+|层级|结果与复验方法|
+|---|---|
+|Linux 本机回归|通过。`python3 packaging/a8.py test` 输出 26 个成功包，含 Go 缓存。另运行 `go test -count=1 -tags goolm ./platform/...`，20 个平台包通过。|
+|完整注册|通过。启用 goolm 和 a8_fulltest 的 TestA8FullRegistry、TestA8PlatformExamples 实测 15 个助手与 21 个聊天平台类型，含飞书和 Lark。|
+|多平台离线|通过。NativeFirst 生成配置、真实构造助手和各平台、引擎授权检查、禁用 Telegram、不允许任意身份和多平台完全访问。平台消息模拟，未连接线上平台。|
+|界面模拟|通过。`python3 packaging/check_assistants.py` 与 `python3 packaging/check_panel.py` 运行真实 Chromium，模拟本机 API。覆盖默认跳过登录、返回、切换助手、切换高级认证、按接入方式显示组件、桌面版、Gemini、TelegramOff 与安全开关。|
+|CC Switch 场景|通过。TestA8TelegramCCSwitch 在临时目录模拟写入 Codex 配置和假凭据，真实 Codex 0.180.0 App Server 读取，A8 未填 Base、Key、Model。模拟 Telegram 与 Responses，经模型切换在同一线程验证第二次回复，两个配置文件逐字节未改。另通过竞态检测。没有运行 CC Switch 客户端。|
+|本机助手|通过。Linux 使用真实 Codex、Claude Code、DeepSeek Harness 与 OpenCode，模型接口为本地模拟，覆盖流式、工具与模型切换。Codex、CC、DS 另接模拟 Telegram。|
+|额外六个入口|通过离线构造、权限默认值及固定参数检查。Gemini、Qoder、iFlow、Copilot 的 npm 路径使用测试文件。没有逐个实机运行全部助手。|
+|Windows x64|交叉编译。Wine 运行桌面端测试 46 项通过（含 DPAPI 与离线工作进程），跳过 Linux 专用登录夹具和两项可选组件归档测试。最后一次组件状态展示调整另经前端和 Linux 测试，重新编译控制台。Wine 测试和原生 Windows 安装验证分开，发布后原生安装、启动、覆盖升级及卸载的实际结果见 GitHub Release 所列 Windows 工作流。|
+
+未覆盖真实手机、正式模型额度、个人电脑的桌面登录、所有 Windows 版本及持续断网恢复。下文仅为历史记录。
+
+## 0.7.1 历史证据
 
 |测试范围|结果|边界|
 |---|---|---|

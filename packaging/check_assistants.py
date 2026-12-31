@@ -16,7 +16,7 @@ PROTOCOLS = {
 state = dict(profiles=[dict(ID='original', Agent='codex', Label='原有配置', Dir=PROJECT,
                             Auth='custom', Base='https://previous.invalid', Model='previous')],
              versions=dict.fromkeys(PROTOCOLS, True), selected='original', user='123456789',
-             logs=[], running=True, ready=True, local={})
+             logs=[], running=True, ready=True, local={}, bundles={}, evidence={}, localAgents={})
 calls, errors = [], []
 
 
@@ -24,15 +24,20 @@ def handle(route):
     r = route.request
     if r.url == ORIGIN + '/api':
         x = r.post_data_json
-        action, p = x['Action'], x['P']
+        action, p = x['Action'], x.get('P', {})
         calls.append(x)
         if action == 'save':
             new_id = str(len(state['profiles']))
             state['profiles'].append(dict(p, ID=new_id, Key=''))
             state.update(selected=new_id)
-        elif action not in ('bridges', 'otherCommands', 'version', 'state', 'login', 'authStatus', 'models'):
+        elif action not in ('bridges', 'channels', 'otherCommands', 'version', 'state', 'login', 'authStatus', 'models'):
             errors.append('Unexpected API action: ' + action)
-        obj = dict(state=state, bridges=dict(bundled=state.get('bundles',{})), otherCommands=dict(commands=dict(gemini=True)), models=dict(models=['alpha', 'beta']))
+        obj = dict(state=state,
+                   bridges=dict(bundled=state['bundles'], evidence=state['evidence'],
+                                localAgents=state['localAgents']),
+                   channels=dict(channels=[], platforms=['telegram', 'feishu']),
+                   otherCommands=dict(commands=dict(gemini=True)),
+                   models=dict(models=['alpha', 'beta']))
         route.fulfill(json=obj.get(action, dict(message='模拟检测完成')))
     elif r.url == ORIGIN + '/channels.js':
         route.fulfill(content_type='application/javascript',
@@ -50,6 +55,20 @@ def run(page):
         page.wait_for_function('!busy')
         assert not errors, errors
         assert page.evaluate('document.body.scrollWidth <= innerWidth'), action
+
+    def advanced():
+        assert not page.locator('#advanced').evaluate('el => el.open')
+        assert page.is_hidden('#Auth') and page.is_hidden('#Label')
+        page.locator('#advanced > summary').click()
+        assert page.is_visible('#Label')
+
+    def last(action):
+        return next(x for x in reversed(calls) if x['Action'] == action)
+
+    def automatic_only(start, allowed=()):
+        unexpected = [x['Action'] for x in calls[start:]
+                      if x['Action'] not in ('state', 'bridges', *allowed)]
+        assert not unexpected, unexpected
 
     def cleared():
         for field in ('Key', 'Model', 'Models'):
@@ -72,8 +91,12 @@ def run(page):
     page.locator('summary').filter(has_text='其他上游命令').click()
     assert '找到同名命令' in page.inner_text('#view')
     click('new')
+    assert page.locator('#steps button').count() == 3
+    assert page.is_disabled('[data-act=step2]') and page.is_disabled('[data-act=step3]')
+    advanced()
     for k in PROTOCOLS:
         page.select_option('#Agent', k)
+        assert '需要连接组件' in page.inner_text('#quickStatus')
         assert '已检测到' in page.inner_text('#foundApps')
         assert '未找到程序' in page.inner_text('#foundApps')
         assert '1.2.3' in page.inner_text('[data-act=install]')
@@ -83,13 +106,19 @@ def run(page):
     state['bundles'] = dict(codex=True)
     click('refresh')
     assert page.is_checked('#UseDesktop') and page.is_hidden('[data-act=install]')
+    assert page.is_disabled('#Auth') and page.input_value('#Auth') == 'existing'
+    assert '发现桌面内置组件' in page.inner_text('#quickStatus')
+    start = len(calls)
     click('next')
-    assert calls[-1]['Action']=='version' and calls[-1]['P']['UseDesktop']
-    assert page.is_disabled('#Auth') and page.input_value('#Auth')=='existing'
+    assert page.is_visible('#pairForm') and last('version')['P']['UseDesktop']
+    automatic_only(start, ('version',))
     click('prev')
     state['versions']['codex'] = True
     click('refresh')
-    assert page.is_checked('#UseDesktop')
+    assert not page.is_checked('#UseDesktop'), 'both available: prefer local CLI'
+    page.check('#UseDesktop')
+    click('refresh')
+    assert page.is_checked('#UseDesktop'), 'manual desktop selection was lost'
     page.uncheck('#UseDesktop')
     state['versions']['codex'] = False
     click('refresh')
@@ -101,12 +130,41 @@ def run(page):
     assert '无法确认' in page.inner_text('#foundApps')
     assert '已找到程序' in page.inner_text('#foundApps')
     assert page.is_hidden('[data-act=install]')
-    assert calls[-1]['Action'] == 'state'
+    before = len([x for x in calls if x['Action'] == 'version'])
     click('version')
-    assert calls[-1]['Action'] == 'version'
+    assert len([x for x in calls if x['Action'] == 'version']) == before + 1
     state['desktopApps']['codex'] = 'missing'
     click('refresh')
     assert '未检测到' in page.inner_text('#foundApps')
+    # A custom npm location may be available only to native-first profiles.
+    state['managedVersions'] = dict(state['versions'], codex=False)
+    click('refresh')
+    page.select_option('#Auth', 'custom')
+    assert page.is_visible('[data-act=install]') and '需要连接组件' in page.inner_text('#quickStatus')
+    page.select_option('#Auth', 'existing')
+    assert page.is_hidden('[data-act=install]') and '已找到本机助手' in page.inner_text('#quickStatus')
+    del state['managedVersions']
+    # Another available assistant with native configuration outranks a bare CLI.
+    state['evidence'] = {'claudecode': '发现用户配置文件，未验证'}
+    click('refresh')
+    click('go2')
+    click('new')
+    assert page.input_value('#Agent') == 'claudecode'
+    assert state['evidence']['claudecode'] in page.inner_text('#quickStatus')
+    assert page.is_hidden('#Auth') and page.is_hidden('[data-act=login]')
+    start = len(calls)
+    click('next')
+    assert page.is_visible('#pairForm') and page.is_hidden('#Dir')
+    click('next')
+    assert page.is_visible('#Dir') and '沿用本机配置' in page.inner_text('#summary')
+    click('prev')
+    assert page.is_visible('#Token')
+    click('prev')
+    assert page.is_visible('#Agent') and page.is_hidden('#Auth')
+    automatic_only(start)
+    print('检测配置、默认折叠、三步向导和跳过登录检测通过')
+    state['evidence'] = {}
+    click('refresh')
     for index, (agent, choices) in enumerate(PROTOCOLS.items()):
         page.set_viewport_size(dict(width=(1120, 700, 375, 1120)[index], height=800))
         click('go2')
@@ -114,6 +172,7 @@ def run(page):
         button = 'addAgent1' if agent == 'codex' else 'addAgent0'
         assert page.inner_text(f'[data-act={button}]') == '同目录添加助手'
         click(button)
+        advanced()
         assert page.input_value('#Dir') == PROJECT
         assert not page.input_value('#Label') and not page.input_value('#Base')
         assert page.input_value('#Auth') == 'existing'
@@ -122,7 +181,6 @@ def run(page):
         page.select_option('#Agent', agent)
         label = '项目助手 ' + agent
         page.fill('#Label', label)
-        click('next')
         assert not page.is_visible('#Base') and not page.is_visible('#Key')
         assert page.is_visible('[data-act=login]') == (agent != 'dsh')
         if agent == 'dsh':
@@ -152,15 +210,15 @@ def run(page):
         page.fill('#Base', 'https://relay.invalid/v1')
         page.fill('#Key', 'discard-on-agent-change')
         click('models')
-        click('prev')
         page.select_option('#Agent', 'dsh' if agent == 'codex' else 'codex')
         cleared()
         assert not page.input_value('#Base')
         page.select_option('#Agent', agent)
-        click('next')
-        page.select_option('#Protocol', choices[-1])
+        assert page.input_value('#Label') == label, 'manual name cleared after switching agents'
         auth = dict(dsh='official', codex='existing').get(agent, 'custom')
         page.select_option('#Auth', auth)
+        if auth != 'existing':
+            page.select_option('#Protocol', choices[-1])
         if auth == 'custom':
             page.fill('#Base', 'https://relay.invalid/v1')
         if auth != 'existing':
@@ -181,6 +239,7 @@ def run(page):
         p = req['P']
         assert (p['ID'], p['Label'], p['Agent'], p['Dir']) == ('', label, agent, PROJECT)
         assert (p['Auth'], p['Protocol']) == (auth, choices[-1])
+        assert p['NativeFirst'] == (auth == 'existing') and not p['UseDesktop']
         assert p['Key'] == ('' if auth == 'existing' else 'mock-' + agent)
         assert p['Base'] == dict(existing='', official='https://api.deepseek.com',
                                  custom='https://relay.invalid/v1')[auth]
@@ -188,23 +247,63 @@ def run(page):
         print(agent, choices, auth, '同目录添加、认证切换、清除密钥、确认保存通过')
     assert {x['P']['Agent'] for x in calls if x['Action'] == 'login'} == set(PROTOCOLS) - {'dsh'}
     assert all('Key' not in x['P'] for x in calls if x['Action'] not in ('models', 'save'))
-    state['bundles']=dict(codex=True)
+    state['bundles'] = dict(codex=True)
+    state['versions']['codex'] = False
+    state['evidence'] = {'codex': '发现凭据文件，未验证'}
+    state['localAgents'] = {'gemini': 'Gemini CLI'}
     click('go2')
     click('refresh')
     click('new')
-    assert page.is_checked('#UseDesktop')
+    assert page.input_value('#Agent') == 'codex'
+    assert page.is_checked('#UseDesktop') and page.is_hidden('#Auth')
+    start = len(calls)
     click('next')
-    click('next')
-    assert calls[-1]['Action']=='authStatus' and calls[-1]['P']['UseDesktop']
+    assert last('version')['P']['UseDesktop']
+    assert page.is_visible('#pairForm')
+    automatic_only(start, ('version',))
     click('next')
     page.fill('#Dir', PROJECT)
     page.check('#confirm')
     click('next')
-    saved=[x for x in calls if x['Action']=='save'][-1]['P']
-    assert saved['UseDesktop'] and saved['Auth']=='existing' and saved['Label']
+    saved = last('save')['P']
+    assert saved['UseDesktop'] and saved['Auth'] == 'existing' and saved['Label']
+    assert saved['NativeFirst']
     click('edit')
     assert page.is_checked('#UseDesktop')
+    print('桌面内置组件、自动命名和保存后编辑通过')
+
+    # Extra local-only adapters can be used without configuring Telegram.
+    state['user'] = ''
+    click('go2')
+    click('refresh')
+    click('new')
+    assert page.locator('#Agent option[value=gemini]').count() == 1
+    page.select_option('#Agent', 'gemini')
+    assert '已找到本机助手' in page.inner_text('#quickStatus')
+    advanced()
+    assert page.is_hidden('#authSettings') and page.is_hidden('#UseDesktop')
+    assert page.is_hidden('[data-act=install]') and page.is_hidden('[data-act=version]')
+    start = len(calls)
+    click('next')
+    assert page.is_visible('#pairForm')
+    click('next')
+    assert page.is_hidden('#Dir') and '配对码' in page.inner_text('#notice')
+    page.check('#TelegramOff')
+    assert page.is_hidden('#pairForm')
+    click('next')
+    assert 'Telegram 已停用' in page.inner_text('#summary')
+    page.fill('#Dir', PROJECT)
+    page.check('#confirm')
+    click('next')
+    automatic_only(start, ('save', 'channels'))
+    req = last('save')
+    saved = req['P']
+    assert saved['Agent'] == 'gemini' and saved['Auth'] == 'existing'
+    assert saved['NativeFirst'] and saved['TelegramOff'] and not saved['UseDesktop']
+    assert not req['User'] and not req['Token'] and not saved['Key']
+    assert page.inner_text('#title') == '聊天平台' and '飞书' in page.inner_text('#view')
     assert not errors, errors
+    print('Gemini 本机助手、未配对拦截、关闭 Telegram、进入聊天平台通过')
 
 
 if __name__ == '__main__':

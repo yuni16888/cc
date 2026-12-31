@@ -75,7 +75,13 @@ func (d *desktop) panel(addr, secret string) http.Handler {
 			for agent := range nativePackages {
 				available[agent] = desktopBridge(agent) != ""
 			}
-			res = object{"bundled": available}
+			native := map[string]string{}
+			for name, spec := range a8.NativeAdapters {
+				if _, e := localAgent(name); e == nil {
+					native[name] = spec.Label
+				}
+			}
+			res = object{"bundled": available, "evidence": d.nativeStatus(r.Context()), "localAgents": native}
 		case "otherCommands":
 			res = object{"commands": otherCommands()}
 		case "authStatus", "login":
@@ -138,16 +144,18 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 			profiles[i].Key = ""
 			profiles[i].Channels = nil
 		}
-		versions, available := object{}, object{}
+		versions, managedVersions, available := object{}, object{}, object{}
 		for name, pkg := range nativePackages {
 			available[name] = pkg.version
-			_, err := d.binary(name)
+			_, err := d.nativeBinary(name)
 			versions[name] = err == nil
+			_, managedErr := d.binary(name)
+			managedVersions[name] = managedErr == nil
 		}
 		d.logMu.Lock()
 		logs := slices.Clone(d.logs)
 		d.logMu.Unlock()
-		return object{"local": d.localStatus(), "profiles": profiles, "user": d.data.User, "selected": d.data.Selected, "auto": d.data.Auto, "running": d.proc != nil, "ready": d.proc != nil && d.proc.addr != "", "logs": logs, "versions": versions,
+		return object{"local": d.localStatus(), "profiles": profiles, "user": d.data.User, "selected": d.data.Selected, "auto": d.data.Auto, "running": d.proc != nil, "ready": d.proc != nil && d.proc.addr != "", "logs": logs, "versions": versions, "managedVersions": managedVersions,
 			"desktopApps": detectDesktopApps(), "installVersions": available}, nil
 	case "sessions":
 		return object{"sessions": d.sessions()}, nil
@@ -222,21 +230,11 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 		if err != nil {
 			return nil, err
 		}
-		// Validate before replacing settings or interrupting the active bridge,
-		// even when a user skips a wizard step via the navigation header.
-		if p.HasChannel() {
-			if p.Auth == "existing" && p.Agent == "codex" {
-				status, e := d.authProfile("authStatus", p)
-				if e != nil {
-					return nil, e
-				}
-				if status["needsLogin"] == true {
-					return nil, errors.New("请先在「认证与模型」点「打开官方登录」，完成后再保存。原连接未更改。")
-				}
-			} else if p.UseDesktop || p.Agent == "opencode" {
-				if _, e := d.probeVersion(context.Background(), p, path); e != nil {
-					return nil, e
-				}
+		// Local credentials are owned by the upstream agent. In particular
+		// Codex login status is not an availability test for a custom provider.
+		if p.HasChannel() && (p.UseDesktop || p.Agent == "opencode") {
+			if _, e := d.probeVersion(context.Background(), p, path); e != nil {
+				return nil, e
 			}
 		}
 		v := d.data

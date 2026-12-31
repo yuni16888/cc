@@ -1,6 +1,26 @@
-# A8 AI 0.7.1 开发交接
+# A8 AI 0.7.2 开发交接
 
-## 0.7.1 · 当前交接
+## 0.7.2 · 当前交接
+
+1. **已完成**　优先本机助手、可跳过官方登录、三步向导、可跳过 Telegram、多平台权限回归及版本打包脚本。
+2. **版本**　基于上游 v1.5.5，本地 feature/native-072，发布快照 source-v0.7.2。旧版 0.7.1 保留用于回退。原始上游仓库不作发布目标。
+3. **未完成**　真实手机及各厂商账号、桌面内置组件、完整长期运行验收。
+4. **问题**　看到配置不保证可调用。旧配置保持组件选择；高级设置与本机快捷方式的检测范围不同。具体见 KNOWN_ISSUES.md。
+5. **文件**　cmd/a8 的 index、panel、discovery、native_agents、native_status、auth、bridge、worker、install 与测试，internal/a8 的 runtime、native 和测试，packaging/a8.py、check_assistants.py 与中文文档。用 `git diff --stat HEAD^ HEAD` 检查公开快照，私有开发分支用 `git diff --stat a8-v0.7.1-preview HEAD`。
+6. **测试**　26 个 Go 包回归、20 个平台包、全注册、前端模拟和 CC Switch 场景通过。详见 TEST_REPORT.md 和发布页的 Windows 记录。
+7. **下一步**　同一 Windows 用户用已配置助手向本人手机返回一条消息，核对 CC Switch 默认模型和切换后新会话。再用飞书测试独立白名单，最后断网恢复。只记录脱敏结果。
+8. **恢复命令**　公开仓库执行下列命令，构建需按 packaging/README.zh-CN.md 安装依赖。不要把本机个人配置打入包中。
+
+```sh
+git clone -b source-v0.7.2 https://github.com/yuni16888/cc.git
+cd cc
+git switch -c feature/next
+python3 packaging/check_assistants.py
+python3 packaging/check_panel.py
+python3 packaging/a8.py test build package
+```
+
+## 0.7.1 · 历史交接
 
 本地 fix/chatgpt-detection-071，从 a8-v0.7-preview 继续。Windows 控制台、路径、内置组件、配置隔离和测试变更见 cmd/a8、internal/a8、packaging。公开源码分支从 0.7 快照继续，不含其他私有提交。先读本次 TEST_REPORT.md 与 KNOWN_ISSUES.md。
 下一步在可用的真实 Windows 商店应用上逐项确认桌面包检测、内置组件 --version、官方授权、私聊实际回复与锁屏恢复。版本失败时保持原权限并测试独立组件。

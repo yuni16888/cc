@@ -118,3 +118,81 @@ func TestA8DiscoveryDesktopBundles(t *testing.T) {
 		}
 	}
 }
+
+func TestA8NativeFirstOrdering(t *testing.T) {
+	for agent, name := range map[string]string{
+		"codex": "codex.exe", "opencode": "opencode.exe", "claudecode": "claude.exe", "dsh": "dsh.exe",
+	} {
+		t.Run(agent, func(t *testing.T) {
+			d := isolatedCLI(t)
+			p := nativePackages[agent]
+			dir := nativeDir(d.root, agent, p)
+			managed := cliFixture(t, filepath.Join(dir, p.exe), []byte("fixture"))
+			if agent == "dsh" {
+				cliFixture(t, filepath.Join(dir, dshScript), []byte("managed"))
+			}
+			if got, err := d.nativeBinary(agent); err != nil || got != managed {
+				t.Fatalf("missing fallback %q %v", got, err)
+			}
+			system := cliFixture(t, filepath.Join(os.Getenv("PATH"), name), []byte("fixture"))
+			if got, err := d.nativeBinary(agent); err != nil || got != system {
+				t.Fatalf("native-first picked %q %v", got, err)
+			}
+			if got, err := d.binary(agent); err != nil || got != managed {
+				t.Fatalf("managed-first changed to %q %v", got, err)
+			}
+		})
+	}
+}
+
+func TestA8NativeFirstNPMMarkers(t *testing.T) {
+	for _, tc := range []struct{ agent, shim, exe string }{
+		{"codex", "codex.cmd", "@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"},
+		{"opencode", "opencode.cmd", "opencode-ai/bin/opencode.exe"},
+		{"claudecode", "claude.cmd", "@anthropic-ai/claude-code-win32-x64/claude.exe"},
+	} {
+		t.Run(tc.agent, func(t *testing.T) {
+			d := isolatedCLI(t)
+			dir := filepath.Join(t.TempDir(), "全局 npm")
+			local := filepath.Join(dir, "node_modules", ".bin")
+			t.Setenv("PATH", strings.Join([]string{".", "relative", local, dir}, string(os.PathListSeparator)))
+			cliFixture(t, filepath.Join(dir, tc.shim), []byte("ignored"))
+			cliFixture(t, filepath.Join(local, tc.shim), []byte("ignored"))
+			cliFixture(t, filepath.Join(local, "node_modules", tc.exe), []byte("invalid"))
+			if _, err := d.nativeBinary(tc.agent); err == nil {
+				t.Fatal("accepted launcher or project-local CLI")
+			}
+			want := cliFixture(t, filepath.Join(dir, "node_modules", tc.exe), []byte("fixture"))
+			if got, err := d.nativeBinary(tc.agent); err != nil || got != want {
+				t.Fatalf("npm lookup %q %v", got, err)
+			}
+			if _, err := d.binary(tc.agent); err == nil {
+				t.Fatal("legacy lookup changed")
+			}
+		})
+	}
+}
+
+func TestA8NativeFirstDSH(t *testing.T) {
+	d := isolatedCLI(t)
+	npm, bin := filepath.Join(t.TempDir(), "自定义 npm"), t.TempDir()
+	t.Setenv("PATH", npm+string(os.PathListSeparator)+bin)
+	cliFixture(t, filepath.Join(npm, "dsh.cmd"), []byte("ignored"))
+	node := cliFixture(t, filepath.Join(bin, "node.exe"), []byte("fixture"))
+	if _, err := d.nativeBinary("dsh"); err == nil {
+		t.Fatal("accepted node and marker without script")
+	}
+	cliFixture(t, filepath.Join(bin, "dsh.exe"), []byte("fixture"))
+	pathScript := cliFixture(t, filepath.Join(npm, dshScript), []byte("path"))
+	legacyScript := cliFixture(t, filepath.Join(os.Getenv("APPDATA"), "npm", dshScript), []byte("legacy"))
+	managed := nativeDir(d.root, "dsh", nativePackages["dsh"])
+	managedScript := cliFixture(t, filepath.Join(managed, dshScript), []byte("managed"))
+	managedNode := cliFixture(t, filepath.Join(managed, "node.exe"), []byte("fixture"))
+	if got, err := d.nativeBinary("dsh"); err != nil || got != node {
+		t.Fatalf("DSH should prefer node + known script, got %q %v", got, err)
+	}
+	if d.nativePrefix("dsh", node)[0] != pathScript || d.prefix("dsh", node)[0] != legacyScript ||
+		d.nativePrefix("dsh", managedNode)[0] != managedScript {
+		t.Fatal("DSH script sources crossed")
+	}
+}

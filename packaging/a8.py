@@ -57,7 +57,7 @@ def build():
     stamp=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for package,exe,extra in [("cc-connect","cc-connect.exe",""),("a8","A8 AI.exe","-H windowsgui")]:
         dest=portable/exe
-        run("go","build","-tags",tags,"-ldflags",f"-s -w -X main.version=v1.5.5-a8.0.7.1 -X main.commit={rev} -X main.buildTime={stamp} {extra}","-o",dest,"./cmd/"+package,env=env)
+        run("go","build","-tags",tags,"-ldflags",f"-s -w -X main.version=v1.5.5-a8.0.7.2 -X main.commit={rev} -X main.buildTime={stamp} {extra}","-o",dest,"./cmd/"+package,env=env)
         verify_pe(dest)
     if os.name=="nt":
         run("go","test","-tags","goolm a8_fulltest","./cmd/cc-connect","-run","TestA8FullRegistry|TestA8PlatformExamples")
@@ -105,7 +105,7 @@ def package():
     def checksums(items):
         return "".join(hashlib.sha256((out/n).read_bytes()).hexdigest()+"  "+n+"\n" for n in items)
     (out/"SHA256SUMS.txt").write_text(checksums(names),encoding="utf-8")
-    bundle="A8-AI-Windows-x64-v0.7.1-preview.zip"
+    bundle="A8-AI-Windows-x64-v0.7.2-preview.zip"
     zipfiles(out/bundle,[(out/n,n) for n in names+["SHA256SUMS.txt"]])
     (out/"Release.sha256").write_text(checksums([bundle]),encoding="utf-8")
 if __name__=="__main__":

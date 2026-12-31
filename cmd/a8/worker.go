@@ -186,7 +186,7 @@ allow_from = "0"
 	if err = os.WriteFile(path, []byte(cfg), 0600); err != nil {
 		return err
 	}
-	x := a8.Envelope{StateDir: dir, Prefix: d.prefix(p.Agent, binary), Active: p, Token: d.data.Token, User: d.data.User, Control: nonce(32), Binary: binary}
+	x := a8.Envelope{StateDir: dir, Prefix: d.launchPrefix(p, binary), Active: p, Token: d.data.Token, User: d.data.User, Control: nonce(32), Binary: binary}
 	if p.UseDesktop && p.Agent == "dsh" {
 		x.Prefix = []string{filepath.Join(filepath.Dir(binary), "resources", "app.asar", bundledDSHScript)}
 	}

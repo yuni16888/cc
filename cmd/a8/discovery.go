@@ -56,26 +56,33 @@ func extraCLIPaths(agent, name string) []string {
 	}
 	add(home, ".local/bin/"+name)
 	for _, prefix := range npmPrefixes() {
-		root := filepath.Join(prefix, "node_modules")
-		// Depending on npm's install strategy native optional dependencies
-		// sit below the wrapper or are hoisted next to it.
-		platform := func(wrapper, pkg, exe string) {
-			add(root, wrapper+"/node_modules/"+pkg+"/"+exe)
-			add(root, pkg+"/"+exe)
-		}
-		switch agent {
-		case "codex":
-			platform("@openai/codex", "@openai/codex-win32-x64", nativePackages[agent].exe)
-			add(root, "@openai/codex/"+nativePackages[agent].exe)
-		case "claudecode":
-			platform("@anthropic-ai/claude-code", "@anthropic-ai/claude-code-win32-x64", name)
-			add(root, "@anthropic-ai/claude-code/bin/claude.exe")
-		case "opencode":
-			// The canonical installed copy is selected for the CPU by npm.
-			add(root, "opencode-ai/bin/opencode.exe")
-			for _, pkg := range []string{"opencode-windows-x64-baseline", "opencode-windows-x64"} {
-				platform("opencode-ai", pkg, "bin/opencode.exe")
-			}
+		paths = append(paths, npmCLIPaths(agent, name, prefix)...)
+	}
+	return paths
+}
+
+func npmCLIPaths(agent, name, prefix string) []string {
+	var paths []string
+	root := filepath.Join(prefix, "node_modules")
+	add := func(rel string) { paths = append(paths, filepath.Join(root, rel)) }
+	// Depending on npm's install strategy native optional dependencies
+	// sit below the wrapper or are hoisted next to it.
+	platform := func(wrapper, pkg, exe string) {
+		add(wrapper + "/node_modules/" + pkg + "/" + exe)
+		add(pkg + "/" + exe)
+	}
+	switch agent {
+	case "codex":
+		platform("@openai/codex", "@openai/codex-win32-x64", nativePackages[agent].exe)
+		add("@openai/codex/" + nativePackages[agent].exe)
+	case "claudecode":
+		platform("@anthropic-ai/claude-code", "@anthropic-ai/claude-code-win32-x64", name)
+		add("@anthropic-ai/claude-code/bin/claude.exe")
+	case "opencode":
+		// The canonical installed copy is selected for the CPU by npm.
+		add("opencode-ai/bin/opencode.exe")
+		for _, pkg := range []string{"opencode-windows-x64-baseline", "opencode-windows-x64"} {
+			platform("opencode-ai", pkg, "bin/opencode.exe")
 		}
 	}
 	return paths
@@ -89,7 +96,7 @@ func desktopOrPlaceholder(path string) bool {
 	if err != nil {
 		return true
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var header [64]byte
 	n, _ := io.ReadFull(f, header[:])
 	if !strings.HasPrefix(string(header[:n]), "MZ") {
@@ -124,4 +131,59 @@ func bundledCLIs(agent string) []string {
 		filepath.Join(local, "Programs", "ai.opencode.desktop", "resources", "opencode-cli.exe"),
 		filepath.Join(local, "Programs", "OpenCode", "resources", "opencode-cli.exe"),
 	}
+}
+
+// Only look for launchers in absolute local PATH entries. In particular,
+// project-local npm scripts (.bin) and relative paths are not global installs.
+func nativePathDirs() []string {
+	var dirs []string
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if !filepath.IsAbs(dir) || len(filepath.VolumeName(dir)) > 2 {
+			continue
+		}
+		dir = filepath.Clean(dir)
+		if strings.EqualFold(filepath.Base(dir), ".bin") {
+			continue
+		}
+		dirs = append(dirs, dir)
+	}
+	return dirs
+}
+
+func nativeCLIPaths(agent, name string) []string {
+	var paths []string
+	var standalone []string
+	for _, dir := range nativePathDirs() {
+		if agent == "dsh" {
+			// The official @deepseek-ai/dsh npm package publishes lib/bin.js.
+			// Prefer that known launch path over a generic dsh.exe on PATH.
+			paths = append(paths, filepath.Join(dir, "node.exe"))
+			standalone = append(standalone, filepath.Join(dir, name))
+			continue
+		}
+		paths = append(paths, filepath.Join(dir, name))
+		// The .cmd file is only a marker for the npm prefix. Never open it
+		// or pass user text or credentials to a command interpreter.
+		if regularScript(filepath.Join(dir, strings.TrimSuffix(name, ".exe")+".cmd")) {
+			paths = append(paths, npmCLIPaths(agent, name, dir)...)
+		}
+	}
+	paths = append(paths, extraCLIPaths(agent, name)...)
+	return append(paths, standalone...)
+}
+
+func (d *desktop) nativePrefix(agent, binary string) []string {
+	if agent != "dsh" || !strings.EqualFold(filepath.Base(binary), "node.exe") ||
+		strings.EqualFold(filepath.Dir(binary), nativeDir(d.root, agent, nativePackages["dsh"])) {
+		return d.prefix(agent, binary)
+	}
+	for _, dir := range nativePathDirs() {
+		if !regularScript(filepath.Join(dir, "dsh.cmd")) {
+			continue
+		}
+		if script := filepath.Join(dir, dshScript); regularScript(script) {
+			return []string{script}
+		}
+	}
+	return d.prefix(agent, binary)
 }
