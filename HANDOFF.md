@@ -1,0 +1,54 @@
+# A8 AI 0.7 开发交接
+
+## 当前版本
+
+私有 Windows x64 中文预览版。基线是 chenhg5/cc-connect v1.5.5，提交 61a3391dfa21fcdce5f60ab21329e6fcdfab5fdb。开发分支 release/a8-0.7，上版恢复点 a8-before-07。应用二进制版本 v1.5.5-a8.0.7，来自 cfd3b7b9。归档源码还包括后续测试报告与文档。未上传 GitHub，未对外发布。
+
+## 已完成
+
+- Windows 首次向导支持 DS、GPT、CC 和 OpenCode，复用原有加密、私聊绑定及多平台体系。支持按需下载固定版本。DS 官方客户端使用通用 ACP 注册入口。
+- 手机使用新建、会话、模型、权限、任务、更多。更多 → 切换助手只列出当前目录已保存、可用且启用 Telegram 的其他配置。在 Windows「助手管理」可同目录添加助手。
+- DS 和 CC 托管模式按服务地址区分原生数据目录，恢复失败不静默替换上下文。手机切换检查回调身份、运行状态和当前进程随机标识。已验证真实 CLI 和模拟 Telegram 服务的组合。
+- 用户说明在 快速开始.txt、使用指南.md、docs/a8-07.md。验收和问题详见 TEST_REPORT.md、ACCEPTANCE.md、KNOWN_ISSUES.md。
+
+## 修改文件
+
+完整清单见 CHANGED_FILES.txt。分工和各自提交见 TASKS.md，版本决策见 DECISIONS.md。
+
+|范围|维护入口|
+|---|---|
+|管理程序与安装|cmd/a8/index.html、panel.go、auth.go、worker.go、install*.go、probe.go|
+|配置与适配器|internal/a8/runtime.go、dsh.go、claude.go、cmd/cc-connect/a8.go、agent/acp、agent/claudecode|
+|工作进程与界面|core/engine.go、core/a8_profiles.go、a8_access_menu.go、a8_models.go、a8_menu.go、a8_sessions.go、a8_tasks.go|
+|验证与发布|internal/a8/*test.go、core/a8_*test.go、packaging/check_assistants.py、packaging/a8.py、.github/workflows/a8-windows.yml|
+
+## 测试结果与问题
+
+Linux 真实 DSH、Codex、Claude Code 和 OpenCode 对接本机模拟模型。三助手六键与真实客户端库的回调选择验证到启动器通知边界。真实 iPhone 私聊、真实账号和付费接口均未接入。Wine 模拟 Windows 上查验了启动器、插件注册集合、离线工作进程、DPAPI、安装与卸载。具体复测结果以 TEST_REPORT.md 为准。DS 的依赖较多，启动耗时明显，Windows 兼容层首次跨进程测试超出旧的总时限，调整后整组 238.74 秒通过。CC 项目设置、自动钩子和审批行为受托管策略约束。外部活动会话不能接管，DS 的 ACP 也不能逐条回放电脑记录。
+
+## 下一步
+
+1. 在 Windows 10/11 的普通用户测试机上，备份已有数据，分别验证新装与覆盖安装，检测助手、首次下载、登录和权限。不要使用个人常用工程做破坏性测试。
+2. 本机输入专属测试机器人的令牌并完成本人绑定。三套配置选择同一个临时 Git 目录，分别验证主页、写文件审批、拒绝、模型切换、恢复、停止、启动器重启后回到正确配置。另用未绑定账号检验拒绝。
+3. 检查 DSH 原生版本更新后握手、模型目录和历史接口是否变化。先与固定版本对照测试，再更新 npm 依赖锁。验证官方 API 和用户所需中转站，记录实际计费边界，不提交凭据。
+4. 依次补齐网络重连、开机重启、超大文件、跨平台长期运行及其他遗留项，依据 ACCEPTANCE.md 决定能否升到正式版。
+
+## 恢复命令
+
+有 Git 历史时先查看工作树。源码 ZIP 为快照，若在独立目录继续开发，先初始化本地 Git 并提交快照。构建需要 Go、Python、NSIS 和 Web 构建工具，普通安装用户无需这些工具。
+
+```sh
+git status -sb
+git log -12 --oneline
+git diff --stat a8-before-07..HEAD
+go test -p 2 -run '^TestA8' ./agent/acp ./agent/claudecode ./core ./internal/a8 ./cmd/a8
+python3 packaging/check_panel.py
+python3 packaging/check_assistants.py
+export A8_OUT="$PWD/dist/a8-07-recheck"
+python3 packaging/a8.py test build package
+cd "$A8_OUT"
+sha256sum -c Release.sha256
+sha256sum -c SHA256SUMS.txt
+```
+
+按 .agents/skills/a8-regression/SKILL.md 另跑真实 CLI。Windows 可在私有仓库手动触发 a8-windows.yml，本轮没有远程触发。未配置 CLI 时，跳过的测试不能作为真实通过证据。回退 0.6 前先在 0.7 选回 Codex 或 OpenCode，退出托盘并备份本机数据。

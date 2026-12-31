@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>A8 AI · Telegram 私聊体验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 74% 18%,#253338,transparent 60%),#0e1419;color:white;font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif}button,input{font:inherit;color:inherit;border:none;background:none}button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:filter .14s,background .14s}button:hover{filter:brightness(.94)}button:active{filter:brightness(.82)}button:focus-visible{outline:3px solid #1e8fda;outline-offset:-2px}
+main{display:flex;justify-content:center;align-items:center;gap:clamp(34px,8vw,140px);min-height:100dvh;padding:18px}aside{width:356px}.brand{display:flex;align-items:center;gap:13px;font-size:14px;color:#b9c7cd;letter-spacing:1.5px}.mark{font:800 21px/40px Arial;background:#f1cd8a;color:#161a20;letter-spacing:-1px;text-align:center;width:40px;border-radius:12px}h1{font-size:39px;line-height:1.32;margin:32px 0 14px;letter-spacing:-1.1px}aside p{color:#a8b7bf;margin:0 0 24px;line-height:1.8}#run{padding:12px 20px;border-radius:13px;background:#ffdb97;color:#211d16;font-weight:650;width:100%}#run span{float:right}nav{margin:20px 0}nav button{display:flex;align-items:center;gap:15px;color:#c1ccd1;padding:11px 15px;width:100%;border-radius:12px;text-align:left}nav button:hover,nav button.sel{background:#ffffff0d;color:#ffdc9b}nav b{font:13px monospace;opacity:.7}nav small{font-size:13px;margin-left:auto;color:#a6b4bb}footer{font-size:13px;color:#98a8ae;line-height:1.9;border-top:1px solid #ffffff1c;padding-top:16px}
+.phone{position:relative;width:398px;height:clamp(650px,calc(100dvh - 42px),832px);overflow:hidden;border:7px solid #060809;border-radius:45px;color:#182026;display:flex;flex-direction:column;box-shadow:0 0 0 2px #566166,0 25px 90px #050708a6;background:radial-gradient(ellipse at 100% 100%,#88c2b0,transparent 64%),radial-gradient(ellipse at 0% 78%,#a6cd81,transparent 58%),linear-gradient(120deg,#9bd3bd,#f7edb5 78%)}.paper{position:absolute;inset:0;width:100%;height:100%;opacity:.17;pointer-events:none}.phone>*:not(.paper){position:relative;flex:none}
+.status,header{background:#f6fafaef;display:flex;align-items:center;justify-content:space-between}.status{padding:11px 26px 0;font:650 15px Arial;height:34px}.status i{position:absolute;width:100px;height:25px;border-radius:18px;background:#090a0b;top:7px;left:50%;transform:translateX(-50%)}header{padding:6px 14px 9px;border-bottom:1px solid #25322215;text-align:center;font:600 17px/1.25 Arial,sans-serif}header small{display:block;line-height:1.4;font-size:12px;color:#818995;font-weight:400;margin-top:2px}.back{font-size:16px;color:#1387e3;padding:0;display:flex;align-items:center;gap:2px}.avatar{width:37px;height:37px;border-radius:50%;text-align:center;background:linear-gradient(150deg,#394146,#101517);color:#ffdc99;font:bold 17px/37px Arial}
+.phone #chat{overflow:auto;flex:1;min-height:0;padding:12px 12px 10px;scrollbar-width:none;overscroll-behavior:contain}.date{width:max-content;margin:0 auto 10px;padding:3px 11px;background:#466f4966;border-radius:15px;color:white;font-size:12px}.msg{width:fit-content;max-width:93%;margin:0 0 7px}.msg.inline{width:90%}.bubble{position:relative;width:fit-content;max-width:100%;background:#fff;border-radius:16px 16px 16px 5px;padding:8px 11px;box-shadow:0 1px 1px #23452a19;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.46}.inline .bubble{width:100%;border-radius:15px 15px 7px 7px}.out{margin-left:auto}.out .bubble{background:#e2ffd3;border-radius:16px 16px 5px 16px}.bubble:after{content:"";display:block;clear:both}.bubble time{font:11px Arial;color:#929ba2;float:right;display:block;margin:8px -3px -3px 10px}.out time{color:#4f9a48}.ir,.kr{display:flex;gap:4px;margin-top:4px}.ir button{min-width:0;flex:1;background:#31533cb0;color:white;font-weight:500;text-shadow:0 1px 2px #36544033;border-radius:7px;padding:8px 2px;font-size:14px;overflow-wrap:anywhere}.ir button:hover{background:#2b5339aa}.ir button.star{flex:0 0 48px}.ir:last-child button:first-child{border-bottom-left-radius:14px}.ir:last-child button:last-child{border-bottom-right-radius:14px}
+form{display:flex;align-items:center;gap:7px;padding:7px 10px;background:#f3f8f5ed;border-top:1px solid #23342a13}form button{display:grid;place-items:center;color:#66757e;padding:0}form label{display:flex;align-items:center;flex:1;min-width:0;background:white;border-radius:24px;padding:0 10px;border:1px solid #dee4e3}input{height:36px;width:100%;min-width:0;font-size:16px;outline:0}#send{color:white;background:#2c9bec;border-radius:50%;width:32px;height:32px}#keyboard{background:#d3d9df;padding:2px 6px 6px}.kr{gap:6px;margin-bottom:6px}.kr button{flex:1;background:white;box-shadow:0 1px 1px #9ea6ac;border-radius:7px;height:clamp(37px,5.15dvh,45px);padding:0 1px;font-size:clamp(13px,3.68vw,15px);white-space:nowrap}.grab{width:121px;background:#1f2224;border-radius:5px;height:4px;margin:16px auto 1px}.mini{display:none}.phone #hint{position:absolute;top:92px;left:7%;width:86%;padding:10px 14px;border-radius:12px;background:#20313af2;color:white;font-size:14px;z-index:5;box-shadow:0 4px 12px #1223}#keyboard[hidden],#hint[hidden]{display:none}
+@media(max-width:815px){body{overflow:hidden}main{display:block;padding:0;height:100dvh}aside,.status,.grab{display:none}.phone{height:100%;width:100%;border:0;border-radius:0;box-shadow:none}.mini{display:flex;gap:4px;align-items:center;justify-content:space-between;background:#172128;color:#e9f1f4;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;font-size:13px}.mini strong{color:#ffda95}.mini button{padding:6px 9px;border-radius:8px;background:#ffffff16}.mini button:last-child{background:#ffda95;color:#191c22;font-weight:600}#keyboard{padding-bottom:max(2px,env(safe-area-inset-bottom))}header{padding-top:8px}.msg.inline{max-width:365px}.phone #hint{top:107px}form:has(+ #keyboard[hidden]){padding-bottom:max(7px,env(safe-area-inset-bottom))}}
+@media(max-height:550px){.kr button{height:30px}header{padding:2px 10px}.mini{padding:3px 6px}}
+</style>
+<main>
+<aside>
+<div class="brand"><div class="mark">A8</div> A8 AI　/　TELEGRAM</div>
+<h1>在手机上，<br>跟电脑里的助手聊天</h1>
+<p>试试底部的中文键盘，或发送一条示例需求。任务运行时可以展开记录，遇到审批时由你决定是否继续。</p>
+<button id="run" onclick="demo()">发送示例需求<span>↗</span></button>
+<nav id="scenes"></nav>
+<footer>交互模拟 · A8 AI 0.5 预览版<br>示例数据仅在本页显示，不连接 Telegram、电脑或模型。请勿输入真实密钥。</footer>
+</aside>
+<section class="phone">
+<svg class="paper" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="186" height="189" patternUnits="userSpaceOnUse" patternTransform="rotate(-10)"><g fill="none" stroke="#588e5a" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">
+<path d="M14 20 46 10l-9 30-10-10-7 4 1-9zM21 25l25-15-19 20M20 34l7-4M89 12q4 10 13 9-10 2-12 12-1-11-11-12 9-1 10-9Z"/>
+<g transform="rotate(30 140 35)"><rect x="127" y="20" width="29" height="23" rx="5"/><circle cx="142" cy="31" r="6"/><path d="M133 20v-4h12v4m6 5h1"/></g>
+<path d="M13 80q4-16 16-5l7-10q5 7 1 21-4 12-18 7-11-6-13-21zM19 82v1m10 0v1m-9 4q3 3 6 0M49 57l5 2m-2-4-2 6M75 96l6-19m-6 19-5-9m5 9-9 5m28-25-3-10 9 4"/>
+<g transform="rotate(-26 86 76)"><circle cx="86" cy="76" r="14"/><ellipse cx="86" cy="76" rx="23" ry="4"/></g>
+<path d="m142 84 3-12 6 11 13 1-9 9 2 12-11-6-10 6 2-12-9-9zM39 119c-16-3-19 14 2 27 22-18 13-31-2-27zM86 145v-23l21 6v23m-21-23 21 6"/>
+<ellipse cx="81" cy="145" rx="5" ry="4"/><ellipse cx="102" cy="151" rx="5" ry="4"/>
+<path d="M149 147q14-11 25-6-2 14-16 18l-9-12zm1 1-8 1-4 11 14-5m5 3-1 10 9-6v-7m-22 10-6 5m-14-43 3 5m-4 0 6-5M16 165l8 6-9 3zM59 165q2 9 10 10-9 0-10 8-1-8-8-8 7-2 8-10z"/>
+<circle cx="112" cy="46" r="3"/><circle cx="122" cy="175" r="2"/><circle cx="169" cy="62" r="3"/><circle cx="65" cy="112" r="2"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>
+<div class="mini"><strong>模拟体验</strong><button onclick="scene(0)">首页</button><button onclick="scene(2)">审批</button><button onclick="scene(3)">结果</button><button onclick="demo()">发送示例</button></div>
+<div class="status">9:41<i></i><svg width="64" height="14" viewBox="0 0 64 14"><path d="M0 12v-3h3v3zm5 0V7h3v5zm5 0V4h3v8zm5 0V1h3v11zM21 4q8-7 16 0l-8 9z"/><rect x="41" y="1.5" width="20" height="11" rx="3" fill="none" stroke="black"/><rect x="43" y="3.5" width="16" height="7" rx="1"/><path d="M63 5v4h1V5z"/></svg></div>
+<header><button class="back" onclick="scene(0)"><svg width="13" height="24" viewBox="0 0 13 24"><path d="M11 3 2 12l9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>聊天</button><div>A8 AI<small>机器人</small></div><div class="avatar">A8</div></header>
+<div id="chat" aria-live="polite"></div>
+<div id="hint" hidden role="status"></div>
+<form id="form"><button type="button" aria-label="附件说明" onclick="toast('模拟页不上传附件。实际私聊可通过 Telegram 发送图片和文件。')"><svg width="25" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m20 12-8 8A6 6 0 0 1 3 11l9-9a4.5 4.5 0 0 1 6.5 6.5L9 18a2.5 2.5 0 0 1-3.5-3.5L14 6"/></svg></button>
+<label><input maxlength="160" id="msg" placeholder="输入消息 · 模拟" autocomplete="off"><button type="button" aria-label="显示或收起机器人键盘" onclick="keyboard.hidden=!keyboard.hidden;bottom()"><svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="2" width="22" height="16" rx="4"/><path stroke-dasharray="2 2" d="M5 7h15M5 10h15"/><path d="M7 14h10"/></svg></button></label>
+<button id="send" aria-label="发送"><svg width="24" height="24" viewBox="0 0 24 24" stroke="white" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M12 20V5m-7 7 7-7 7 7"/></svg></button></form>
+<div id="keyboard"></div>
+</section></main>
+<script>
+const $=s=>document.getElementById(s), chat=$('chat'),input=$('msg'),keyboard=$('keyboard')
+const keys=[['💬新建聊天','📂会话列表','📜历史记录'],['🧠切换模型','🤖切换助手','📁项目管理'],['📋任务管理','📊用量统计','⚙️系统设置'],['🛑停止任务','🏠返回首页']]
+const sample='修复登录页重复提交的问题，改完跑一下测试。'
+const lines=['09:41:02  调用 read_file\nsrc/Login.tsx','09:41:05  已定位重复提交的原因，准备加上提交中的状态检查。','09:41:08  等待审批 · apply_patch\nsrc/Login.tsx','09:41:12  已处理请求','09:41:15  调用 exec_command\nnpm test -- Login','09:41:18  结果 exec_command 成功\nTests: 6 passed']
+const labels=['🟢 正在执行','等待审批','🟢 正在执行','✅ 本轮结束','已停止','执行中断']
+const sessions=[{name:'登录页优化',pin:true},{name:'订单列表筛选',fav:true},{name:'导出销售报表'},{name:'修复页面闪烁',arch:true}]
+let active=sessions[0],agent='codex',model='gpt-5.4',project='星河商城',mode='标准',task,clock,hintTimer,question,serial=2
+const B=(name,fn)=>[name,fn], back=()=>B('返回首页',home), inProgress=()=>task&&task.step<3
+function bottom(){chat.scrollTop=chat.scrollHeight}
+function toast(text){clearTimeout(hintTimer);$('hint').textContent=text;$('hint').hidden=false;hintTimer=setTimeout(()=>$('hint').hidden=true,3200)}
+function el(tag,cls,txt){const x=document.createElement(tag);x.className=cls;x.textContent=txt||'';return x}
+function buttons(container,rows,cls='ir'){
+ for(const row of rows){let line=el('div',cls);for(let [name,fn] of row){
+ const b=el('button',/^[☆★]$/.test(name)?'star':'',name);b.onclick=()=>{ $('hint').hidden=true;fn() };line.append(b)
+ }container.append(line)}
+}
+function render(node,text,rows=[],out=false){
+ node.className='msg'+(out?' out':'')+(rows.length?' inline':'');node.replaceChildren()
+ let bubble=el('div','bubble',text);bubble.append(el('time','',out?'09:41  ✓✓':'09:41'));node.append(bubble);buttons(node,rows);bottom();return node
+}
+function post(text,rows=[],out=false){const node=el('div','msg');chat.append(node);return render(node,text,rows,out)}
+function me(text){post(text,[],true)}
+let menuNode
+function menu(text,rows=[]){if(!menuNode||menuNode!==chat.lastChild)menuNode=post(text,rows);else render(menuNode,text,rows)}
+function home(){keyboard.hidden=false;question=null;post('A8 AI   ·   电脑在线\n\n助手　'+agent+'\n模型　'+model+'\n项目　'+project+'\n会话　'+active.name+'\n任务　'+(inProgress()?'执行中':'空闲')+'\n\n已运行 2 小时 16 分钟')}
+function choose(i){[...$('scenes').children].forEach((b,k)=>b.classList.toggle('sel',k===i))}
+function scene(i){
+ clearTimeout(clock);task=null;question=null;menuNode=null;input.value='';keyboard.hidden=false;$('hint').hidden=true
+ chat.replaceChildren(el('div','date','今天'));choose(i)
+ if(i===0){me('/start');home()}
+ if(i===1){me(keys[0][1]);list()}
+ if(i===2||i===3||i===4){me(sample);start(i===2?1:i===3?3:0,i===4)}
+ if(i===5){me(keys[1][0]);models()}
+}
+function demo(){scene(0);chat.replaceChildren(el('div','date','今天'));me(sample);start(0,true)}
+function start(step,play){
+ if(!active.sid)active.sid='s'+serial++
+ let t=task={id:active.sid,agent,step,card:post(''),page:0,count:play?1:2,session:active}
+ update(t,step)
+ if(play){clock=setTimeout(()=>{t.count=2;card(t);clock=setTimeout(()=>update(t,1),3000)},2200)}
+}
+function decide(t,next){
+ if(t!==task||t.step!==1)return toast('本次审批已结束')
+ render(t.approval,next===2?'已允许本次操作。':'已拒绝本次操作。');update(t,next)
+ if(next===2)clock=setTimeout(()=>update(t,3),2500)
+}
+function update(t,step){
+ t.step=step;t.page=0;choose([4,2,4,3,-1,-1][step]);card(t)
+ if(step===1){
+ const prompt=deep=>'请求本次授权 · apply_patch\n修改 src/Login.tsx'+(deep?'\n\n+ if (submitting) return\n+ setSubmitting(true)\n提交结束后恢复按钮状态。':'')
+ const row=[[B('允许本次',()=>decide(t,2)),B('拒绝',()=>decide(t,5)),B('查看详情',()=>render(t.approval,prompt(true),row))]]
+ t.approval=post(prompt(false),row)
+ }
+ if(step===3){post('已修复登录页重复提交。请求处理中会禁用登录按钮，失败后可以重试。\n\n登录相关的 6 项测试全部通过。');t.session.finished=true}
+ if(step===5)post('你拒绝了本次修改，示例文件保持原样。')
+ if(step===4)post('任务已停止。已经写入的文件不会自动回滚。')
+}
+function stop(t=task){
+ if(!inProgress()||t!==task)return post('当前没有正在执行的任务。')
+ clearTimeout(clock);if(t.step===1)render(t.approval,'本次审批已失效。');update(t,4)
+}
+function card(t){
+ const k=t.step,live=k<3,n=[t.count,3,5,6,2,3][k],records=lines.slice(0,n),pages=Math.ceil(n/2)
+ let text='A8 AI  ·  '+t.agent+'  ·  '+t.id+'\n'+labels[k]+'  ·  00:'+String([t.count===1?2:5,8,15,18,7,10][k]).padStart(2,'0')+'  ·  工具 '+[1,2,3,3,1,2][k]+' 次'
+ const go=p=>{t.page=p;card(t)},rows=[]
+ if(t.page){const p=Math.min(t.page,pages);text+='\n\n执行记录  '+p+'/'+pages+'\n\n'+records.slice((p-1)*2,p*2).join('\n\n')
+ const nav=[];if(p>1)nav.push(B('上一页',()=>go(p-1)));if(p<pages)nav.push(B('下一页',()=>go(p+1)));if(live||p<pages)nav.push(B('最新',()=>go(pages)));nav.push(B('收起',()=>go(0)));rows.push(nav)
+ }else{
+ if(live&&mode!=='精简')text+='\n\n'+records.slice(mode==='详细'?-3:-1).join('\n\n')
+ rows.push([B('展开执行过程',()=>go(pages)),B('当前代码差异',()=>post(k===2||k===3?'src/Login.tsx\n+ if (submitting) return\n+ setSubmitting(true)':'当前没有示例代码变更。'))])
+ }
+ rows.push(live?[B('补充要求',()=>{post('在当前会话直接发送文字、图片或文件。运行中的助手支持实时补充时优先追加文字，其他情况请查看排队提示。若需停止，请点任务上的停止按钮。');input.focus()}),B('停止任务',()=>stop(t))]:[B('任务中心',tasks),B('继续开发',()=>{toast('输入下一条消息，继续体验示例任务。');input.focus()})])
+ const near=chat.scrollHeight-chat.scrollTop-chat.clientHeight<60,old=chat.scrollTop
+ render(t.card,text,rows);if(t.card!==chat.lastChild&&!near)chat.scrollTop=old
+}
+function tasks(){
+ const rows=task?[[B('09:41  '+task.id+'  ·  '+task.agent+'  ·  '+labels[task.step],()=>{task.card.scrollIntoView({block:'center'});task.card.animate([{opacity:.4},{opacity:1}],500)})]]:[]
+ menu('任务中心 · 最近运行  1/1\n当前排队 0 条 · 本次启动记录'+(task?'':'\n暂无任务'),[...rows,[B('刷新',tasks)],[B('执行显示',display),back()]])
+}
+function ask(label,cb){question=cb;menu(label,[[B('取消',home)]]);input.focus()}
+function checkIdle(fn){if(inProgress())return post('仍有任务运行。请等待完成或先停止，再切换。');fn()}
+function create(){checkIdle(()=>{active={name:'新聊天',fresh:true};sessions.unshift(active);post('已新建聊天。发送第一条消息后，本地助手将启动。',[[B('返回会话列表',()=>list())]]);input.focus()})}
+function list(f='本地',q=''){
+ const a=sessions.filter(s=>f==='搜索'?s.name.includes(q):f==='归档'?s.arch:!s.arch&&(f!=='收藏'||s.fav)).sort((a,b)=>Number(!!b.pin)-Number(!!a.pin))
+ menu(project+' · '+agent+'\n'+f+'会话 · '+a.length+' 个 · 1/1',[
+ ...a.map(s=>[B((s===active?'▶ ':'')+(s.pin?'置顶 ':'')+(s.fav?'★ ':'')+s.name,()=>detail(s))]),
+ ['本地','收藏','归档'].map(x=>B(x,()=>list(x))).concat([B('搜索',()=>ask('请输入会话关键词',q=>list('搜索',q)))]),
+ [B('电脑历史',computer),B('当前会话',()=>detail(active)),B('首页',home)]])
+}
+function computer(){menu('电脑历史 · '+agent+' · 1/1\n请先在电脑端结束该回合。选择会话后，下一条消息会请求助手恢复；无法接管其他进程。',[[B('订单接口重构',()=>checkIdle(()=>{active=sessions.find(s=>s.name==='订单接口重构')||{name:'订单接口重构'};if(!sessions.includes(active))sessions.push(active);detail(active)}))],[B('返回会话列表',()=>list())]])}
+function detail(s){
+ let same=s===active;const change=(k,on,off)=>B(s[k]?off:on,()=>{if(same&&k==='arch')return toast('请先切换会话再归档');s[k]=!s[k];detail(s)})
+ menu((same?'当前会话 · ':'')+s.name+'\n'+project+' · '+agent+' · '+(same&&inProgress()?'执行中':'空闲')+'\n当前配置模型  '+model+'\n建立  2026-03-10 09:20:00\n更新  2026-03-10 09:41:00 · '+(s.fresh?0:2)+' 条本地消息'+(s.note?'\n备忘 · '+s.note:''),[
+ same?[B('历史',()=>historyPage()),B('阶段总结',()=>post('示例阶段总结\n已检查提交逻辑。下一步核对异常时按钮是否恢复。'))]:[B('切换会话',()=>checkIdle(()=>{active=s;detail(s)}))],
+ [B('重命名',()=>ask('请输入新名称',v=>{s.name=v;detail(s)})),change('pin','置顶','取消置顶'),change('fav','收藏','取消收藏')],
+ [B('编辑备忘',()=>ask('请输入备忘内容',v=>{s.note=v;detail(s)})),change('arch','归档','移出归档'),B('删除',()=>same?toast('请先切换会话'):menu('删除这段模拟历史？',[[B('确认删除',()=>{sessions.splice(sessions.indexOf(s),1);list()}),B('取消',()=>detail(s))]]))],
+ [B('会话列表',()=>list()),B('首页',home)]])
+}
+function historyPage(query='',range='近 10 条'){
+ const h=active.fresh?[]:active.finished?['我 · '+sample,'助手 · 已修复重复提交，6 项测试通过。']:['我 · 帮我检查'+active.name+'。','助手 · 已查看项目文件，准备开始修改。']
+ const items=h.filter(x=>x.includes(query)),body=active.name+' · '+range+' · '+items.length+' 条 · 1/1\n\n'+(items.join('\n\n')||'暂无记录')
+ const save=ext=>{const a=el('a');a.download='A8-演示.'+ext;a.href=URL.createObjectURL(new Blob(['模拟记录\n'+body],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+ menu(body,[['近 10 条','30 条','50 条','全部'].map(x=>B(x,()=>historyPage('',x))),[B('搜索',()=>ask('请输入历史关键词',q=>historyPage(q))),B('导出 MD',()=>save('md')),B('导出 TXT',()=>save('txt'))],[B('查看电脑原始记录',computer)],[B('当前会话',()=>detail(active)),B('压缩上下文',info),B('首页',home)]])
+}
+const fav=new Set(['gpt-5.4']),recent=[]
+function models(f='全部',q=''){
+ let a=['gpt-5.4','gpt-5.3-codex','gpt-5.2'].filter(x=>f==='最近'?recent.includes(x):f==='收藏'?fav.has(x):x.includes(q))
+ menu('切换模型 · '+agent+'\n当前 '+model+'\n第 1 / 1 页，共 '+a.length+' 个',[
+ ['全部','收藏','最近'].map(x=>B(x,()=>models(x))).concat([B('搜索',()=>ask('输入模型名称',v=>models('搜索',v)))]),
+ ...a.map(x=>[B((model===x?'✓ ':'')+x,()=>checkIdle(()=>{model=x;recent.push(x);models(f,q);toast('已选择示例模型 '+x)})),B(fav.has(x)?'★':'☆',()=>{fav.has(x)?fav.delete(x):fav.add(x);models(f,q)})]),
+ [B('刷新',()=>models(f,q))],[B('推理强度',info),back()]])
+}
+function profiles(agents=false){
+ const alt=agent==='codex'?'opencode':'codex',other=project==='星河商城'?'会员中心':'星河商城'
+ const rows=agents?[]:[[B('根目录',()=>post('项目根目录\nsrc/\ntests/\npackage.json')),B('Git 状态',()=>post('Git · '+project+'\n## main')),B('变更统计',()=>post(active.finished?'src/Login.tsx  |  4 ++++':'无已跟踪文件变更'))]]
+ const switchTo=(p,a)=>checkIdle(()=>{project=p;agent=a;task=null;home()})
+ menu('A8 AI · '+(agents?'切换助手':'项目管理')+'\n当前 '+project+' · '+agent+'\nD:\\Projects\\'+project+'\n\n可在电脑端添加项目、助手或中转站组合。',[...rows,[B('1 · '+project+' / '+alt,()=>switchTo(project,alt))],...(agents?[]:[[B('2 · '+other+' / '+agent,()=>switchTo(other,agent))]]),[B('刷新项目',()=>profiles()),back()]])
+}
+function info(){toast('此功能需要已连接的真实助手，模拟页不执行。')}
+function usage(){menu('用量统计 · 当前连接最近 5 轮\n仅显示助手上报的用量。估算不含缓存或服务附加费。\n\n'+(task?'09:41 · '+task.id+' · 暂无可靠用量':'暂无任务'),[[B('原生用量',info),B('刷新',usage),B('首页',home)]])}
+function display(){menu('执行显示 · '+mode+'\n精简只显示状态，标准显示最近操作，详细显示最近三条。此设置在当前进程内有效，不改变模型上下文。',[['精简','标准','详细'].map(x=>B(x,()=>{mode=x;if(task)card(task);display()})),[B('任务中心',tasks),back()]])}
+function settings(){menu('A8 AI · 系统设置\n密钥、项目授权与账号绑定请在电脑端管理。',[[B('执行显示',display),B('推理强度',info)],[B('连接诊断',info),B('运行状态',home)],[B('助手技能',info),B('项目记忆',info)],[B('帮助',()=>toast('点击发送示例，体验审批与任务折叠。')),back()]])}
+const actions=[create,()=>list(),()=>historyPage(),()=>models(),()=>profiles(true),()=>profiles(),tasks,usage,settings,()=>stop(),home]
+let idx=0
+buttons(keyboard,keys.map(row=>row.map(text=>{const act=actions[idx++];return B(text,()=>{question=null;me(text);act()})})),'kr')
+keyboard.append(el('div','grab'))
+$('form').onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(!v)return;input.value='';input.blur();me(v)
+ if(question){const cb=question;question=null;cb(v);return}
+ if(v==='/start')return home();if(inProgress())return post('已收到补充要求。模拟页仅演示操作，实际助手可能实时接收或排队。')
+ if(active.fresh){active.fresh=false;active.name=v.slice(0,14)}
+ if(v!==sample)toast('这里使用固定的登录页修复示例，不会执行输入内容。')
+ start(0,true)}
+;[['首页','查看电脑状态'],['会话列表','找回之前的聊天'],['等待审批','决定是否允许修改'],['任务结果','重新展开执行过程'],['执行中','查看任务卡片'],['切换模型','选择或收藏模型']].forEach(([name,desc],i)=>{
+ const b=el('button');b.append(el('b','',('0'+(i+1))),el('span','',name),el('small','',desc));b.onclick=()=>scene(i);$('scenes').append(b)})
+window.addEventListener('resize',bottom)
+scene(0)
+</script>
+</html>

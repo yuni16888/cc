@@ -1,0 +1,49 @@
+# A8 AI 任务与文件分工
+
+状态以 ACCEPTANCE.md 逐项结论为准。里程碑表示代码进入仓库的阶段。V1.0 尚未通过验收。
+
+|阶段|负责人和文件边界|交付与证据|状态|
+|---|---|---|---|
+|0.1|主负责人和 architecture，ARCHITECTURE、agent/codex、internal/a8/integration_test|上游审计、只读历史、真实 CLI 试验|已实现|
+|0.2|telegram，platform/telegram、core/a8_menu、core/a8_models|本人私聊及中文菜单、模型搜索|模拟测试通过|
+|0.2|sessions，core/a8_sessions、agent/opencode|会话整理、校验和导出、按会话选模型|模拟测试通过|
+|0.3|live，core/a8_tasks、引擎事件、Codex 和 OpenCode 事件|公开计划、卡片、审批、队列、用量|模拟测试通过|
+|0.4|windows，packaging/setup、cmd/a8/install 和应用图标|安装器、校验下载和便携版构建|存在限制|
+|0.4|主负责人，cmd/a8 管理程序和 internal/a8 启动协议|中文向导、DPAPI、托盘、本机监管|存在限制|
+|0.5|qa，cmd/a8/qa_test、internal/a8/telegram_test、注册测试、验收清单|独立验证、发现模型优先级问题并复测|模拟测试通过|
+|0.5|live，cmd/a8/auth 系列|官方认证检测、登录保护|模拟测试通过|
+|0.5|sessions，cmd/a8/channels.js 及使用指南|平台列表、编辑表单、开关和中文教程|模拟测试通过|
+|0.5|主负责人，internal/a8/channels、core/platform_access、cmd/cc-connect、packaging/a8.py|多平台授权、全量编译、合并和交付|已实现|
+|1.0|下一轮|Windows、真实账号、手机、断线和长期运行验收|未完成|
+
+## 0.6 升级
+
+|责任|工作|状态|
+|---|---|---|
+|telegram|平台层收发文件与身份校验|模拟测试通过|
+|architecture|Codex 权限核验与原生子助手|存在限制|
+|live|六键、授权与执行卡片|已实现|
+|主负责人|Windows 许可、可选组件、启动协议、单文件回传、测试发布|存在限制|
+|qa、windows|独立源码审查与整改跟踪|已实现|
+|sessions|指南、快速开始与适配文档|已实现|
+
+## 未完任务优先级
+
+1. 先在隔离的 Windows 10 和 11 x64 环境验证初装、覆盖安装、卸载、托盘、重启和网络波动。以假项目检查越权、密钥和跨平台隔离。
+2. 逐项验收真实账号与中转站。对照助手原生会话 ID、事件和账单。验证 Telegram 两种手机系统、真实文件收发及其他已授权渠道同时运行。
+3. 在单一受管助手进程上实现本机输入和手机交接、跨重启任务索引及冲突保护。研究助手公开的暂停与继续能力。不能用旧记录冒充活动会话。
+4. 按验收清单补齐项目级预算、成品清单和测试报告发现、账号管理、更新体验、更多助手向导与长期运行检测。
+
+## 0.7 协作记录
+
+|职责|文件范围|进度|
+|---|---|---|
+|主负责人|cmd/a8 的窗口、认证与工作进程，core/a8_*，internal/a8 的入口与 Telegram 验证，打包及交接|已集成，详见 TEST_REPORT.md|
+|architecture|agent/acp、internal/a8/dsh*|已提交 fd9202f3|
+|sessions|agent/claudecode、internal/a8/claude*|已提交 c3a052b1|
+|windows|cmd/a8/install*|已提交 387fc8d8|
+|qa|core/engine.go、core/a8_resume07_test.go|独立审查并修复 cd9d40da|
+|telegram|packaging/check_assistants.py|模拟测试通过 3836e5e3|
+|live|首页、中文教程、快速开始和认证文档|已提交 06badff8|
+
+仍需在 Windows 10/11 和真实 iPhone 完成全链路、断网及重启验收，后续项目参照 ACCEPTANCE.md，不删除 0.6 未完成项。
