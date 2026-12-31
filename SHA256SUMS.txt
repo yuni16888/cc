@@ -1,0 +1,3 @@
+67a568700ee368be4e08ec7a1b62d75f47ea4445969f9afa16c0d0b5b60362d8  A8-AI-0.7-Portable.zip
+38b0ded7ce02835e88066f1a30a464425639ed81582dc492fda9eff9bf9f6db6  A8-AI-0.7-Setup.zip
+74bc9142b1eda19ed1a7bda7093dbac7cbad1b399ad4a08b7c9fc6ab2d91aca1  A8-AI-0.7-Source.zip
