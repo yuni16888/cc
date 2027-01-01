@@ -25,9 +25,6 @@ func desktopBridge(agent string) string {
 	switch agent {
 	case "codex":
 		return bundledCodex()
-	case "dsh":
-		p, _ := bundledDSH()
-		return p
 	case "opencode":
 		for _, p := range bundledCLIs(agent) {
 			if f := sidecarFile(p); f != "" {
@@ -47,6 +44,21 @@ func (d *desktop) resolve(p a8.Profile) (string, error) {
 	}
 	if !p.UseDesktop {
 		return d.binary(p.Agent)
+	}
+	if p.Agent == "dsh" {
+		var r dshReport
+		if p.DSHDesktopPath == "" {
+			r = discoverDSH(nil) // migration of connections created before 0.7.3
+		} else {
+			r = inspectDSH([]dshCandidate{{p.DSHDesktopPath, "已保存的位置"}}, bundledDSHTrusted)
+		}
+		if r.usable() {
+			return r.Path, nil
+		}
+		if r.Issue != "" {
+			return "", errors.New(r.Issue)
+		}
+		return "", errors.New("未找到已绑定的 DeepSeek Harness，请在助手设置中重新选择安装目录")
 	}
 	if b := desktopBridge(p.Agent); b != "" {
 		return b, nil

@@ -131,7 +131,7 @@ func scanCodexSessions(workDir, codexHome string, migrateSource bool, extraPrefi
 	}
 	sessionsByID := make(map[string]sessionAggregate)
 	for _, f := range files {
-		info, firstPrompt := parseCodexSessionFileDetail(f, absWorkDir, prefixes)
+		info, firstPrompt := parseCodexSessionFileDetail(f, absWorkDir, prefixes, !migrateSource)
 		if info != nil {
 			if title := sessionTitles[info.ID]; title != "" {
 				if titleRunes := []rune(title); len(titleRunes) > 60 {
@@ -219,14 +219,14 @@ func parseCodexSessionFile(path, filterCwd string, extraPrefixes ...[]string) *c
 	if len(extraPrefixes) > 0 {
 		customPrefixes = extraPrefixes[0]
 	}
-	info, firstPrompt := parseCodexSessionFileDetail(path, filterCwd, customPrefixes)
+	info, firstPrompt := parseCodexSessionFileDetail(path, filterCwd, customPrefixes, false)
 	if isInternalPrompt(firstPrompt, effectiveInternalPromptPrefixes(customPrefixes)) {
 		return nil
 	}
 	return info
 }
 
-func parseCodexSessionFileDetail(path, filterCwd string, customPrefixes []string) (*core.AgentSessionInfo, string) {
+func parseCodexSessionFileDetail(path, filterCwd string, customPrefixes []string, readOnlyCatalog bool) (*core.AgentSessionInfo, string) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, ""
@@ -327,7 +327,11 @@ func parseCodexSessionFileDetail(path, filterCwd string, customPrefixes []string
 	}
 
 	// Filter by cwd
-	if filterCwd != "" && sessionCwd != "" && sessionCwd != filterCwd {
+	if readOnlyCatalog {
+		if !a8HistoryMatchesProject(filterCwd, sessionCwd) {
+			return nil, ""
+		}
+	} else if filterCwd != "" && sessionCwd != "" && sessionCwd != filterCwd {
 		return nil, ""
 	}
 

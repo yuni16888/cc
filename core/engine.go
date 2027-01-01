@@ -355,6 +355,8 @@ type RateLimitCfg struct {
 
 // Engine routes messages between platforms and the agent for a single project.
 type Engine struct {
+	a8PrivateSessions     bool // enabled at startup by the A8 launcher only
+	a8Mirror              a8Mirror
 	a8Access              a8AccessState
 	platformAccess        map[Platform]platformPolicy
 	a8Log                 a8TaskLog
@@ -4444,6 +4446,9 @@ func (e *Engine) processInteractiveMessageWith(p Platform, msg *Message, session
 		notice := e.i18n.T(MsgFailedToStartAgentSession)
 		if state.a8ResumeBlocked {
 			notice = "无法恢复原会话。已保留会话绑定，本条消息未发送给助手。请检查本机助手与项目目录后重试，或手动新建会话。"
+			if agent.Name() == "codex" {
+				notice = "无法恢复这条 Codex 会话，消息未发送给助手。若电脑正在使用，请先结束该回合并关闭这条会话，再回到这里重发。原会话已保留。"
+			}
 		}
 		if a8Ticket.binding.owner != "" {
 			e.a8Revoke(msg.SessionKey)
@@ -4745,6 +4750,21 @@ func (e *Engine) getOrCreateInteractiveStateWith(sessionKey string, p Platform, 
 	closeSettled := e.awaitSessionClose(sessionKey)
 
 	e.interactiveMu.Lock()
+	// A8 Codex may have entered its idle handoff between the wait and the
+	// lock. The reaper registers under interactiveMu. Never wait while
+	// holding that lock, since teardown needs it to retire the old state.
+	handoff := a8RequiresResume(e.agent) && e.agent.Name() == "codex"
+	for handoff && closeSettled {
+		e.closingMu.Lock()
+		closing := e.closingSessions[sessionKey] != nil
+		e.closingMu.Unlock()
+		if !closing {
+			break
+		}
+		e.interactiveMu.Unlock()
+		closeSettled = e.awaitSessionClose(sessionKey)
+		e.interactiveMu.Lock()
+	}
 	defer e.interactiveMu.Unlock()
 
 	state, ok := e.interactiveStates[sessionKey]
@@ -4762,6 +4782,10 @@ func (e *Engine) getOrCreateInteractiveStateWith(sessionKey string, p Platform, 
 		// a concrete ID, reusing would keep --resume context — recycle (#238).
 		needRecycle := currentID != "" && (wantID == "" || wantID != currentID)
 		if !needRecycle {
+			// Claim the live process before the idle timer can detach it.
+			if handoff {
+				e.cancelAgentSessionIdleClose(state)
+			}
 			state.mu.Lock()
 			state.busySession = session
 			state.mu.Unlock()
@@ -4872,12 +4896,16 @@ func (e *Engine) getOrCreateInteractiveStateWith(sessionKey string, p Platform, 
 	// Starting fresh loses this conversation's history, but resuming would put
 	// two live agents on one transcript — both replying, both calling tools.
 	if validationErr == nil && startSessionID != "" && (!closeSettled || e.consumeUnsafeResume(sessionKey)) {
-		slog.Warn("previous agent process not confirmed dead, starting a fresh session instead of resuming",
-			"session_key", sessionKey, "abandoned_session_id", startSessionID)
-		session.SetAgentSessionID("", agent.Name())
-		sessions.Save()
-		startSessionID = ""
-		e.send(p, replyCtx, e.i18n.T(MsgSessionResumeUnsafe))
+		if requireResume && agent.Name() == "codex" {
+			validationErr = fmt.Errorf("previous Codex session is still closing")
+		} else {
+			slog.Warn("previous agent process not confirmed dead, starting a fresh session instead of resuming",
+				"session_key", sessionKey, "abandoned_session_id", startSessionID)
+			session.SetAgentSessionID("", agent.Name())
+			sessions.Save()
+			startSessionID = ""
+			e.send(p, replyCtx, e.i18n.T(MsgSessionResumeUnsafe))
+		}
 	}
 
 	isResume := startSessionID != ""
@@ -5174,6 +5202,20 @@ func (e *Engine) cleanupInteractiveStateForIdleToken(sessionKey string, expected
 		e.interactiveMu.Unlock()
 		return
 	}
+	// Publish the handoff before making the slot appear vacant, including
+	// the time spent waiting for an unsolicited reader to shut down.
+	handoff := a8RequiresResume(e.agent) && e.agent.Name() == "codex"
+	if handoff {
+		// A reader finishing during a foreground turn can re-arm the timer
+		// after its cancellation. Never retire a process in use.
+		if state.busySession != nil && state.busySession.Busy() {
+			state.mu.Unlock()
+			e.interactiveMu.Unlock()
+			return
+		}
+		finish := e.beginSessionClose(sessionKey)
+		defer finish()
+	}
 	agentSession = state.agentSession
 	state.agentSession = nil
 	state.agentSessionIdleCancel = nil
@@ -5197,7 +5239,11 @@ func (e *Engine) cleanupInteractiveStateForIdleToken(sessionKey string, expected
 	}
 	e.notifyDroppedQueuedMessages(state, fmt.Errorf("session reset"))
 
-	e.closeAgentSessionWithTimeout(sessionKey, agentSession, closePlatform, closeReplyCtx)
+	if handoff {
+		e.closeAgentSession(sessionKey, agentSession, closePlatform, closeReplyCtx)
+	} else {
+		e.closeAgentSessionWithTimeout(sessionKey, agentSession, closePlatform, closeReplyCtx)
+	}
 
 	e.interactiveMu.Lock()
 	if currentState, currentOk := e.interactiveStates[sessionKey]; currentOk && currentState == expected {
@@ -8498,12 +8544,13 @@ func (e *Engine) cmdNew(p Platform, msg *Message, args []string) {
 // IDs, and its "empty means pass through" escape hatch keeps the filter inert
 // until every session has a tracked ID.
 //
-// Outside multi-workspace mode the agent's list is returned unchanged.
+// Single-workspace engines retain upstream behavior unless the A8 launcher
+// requests the same per-conversation visibility for its paired platforms.
 func (e *Engine) applySessionFilter(sessions []AgentSessionInfo, sm *SessionManager, sessionKey string) []AgentSessionInfo {
 	if e.filterExternalSessions {
 		sessions = filterOwnedSessions(sessions, sm.KnownAgentSessionIDs())
 	}
-	if !e.multiWorkspace || sm == nil || sessionKey == "" {
+	if (!e.multiWorkspace && !e.a8PrivateSessions) || sm == nil || sessionKey == "" {
 		return sessions
 	}
 	// A nil map means the store predates ID tracking, so ownership cannot be

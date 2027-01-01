@@ -1,19 +1,10 @@
 package main
 
 import (
-	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-func bundledDSH() (exe, entry string) {
-	dir, err := windows.KnownFolderPath(windows.FOLDERID_UserProgramFiles, windows.KF_FLAG_DONT_VERIFY)
-	if err != nil || !filepath.IsAbs(dir) {
-		return "", ""
-	}
-	return bundledDSHAt(filepath.Join(dir, "DeepSeek Harness"), bundledDSHTrusted)
-}
 
 // Require a Windows-trusted signature on the executable, offline, without
 // prompts. This does not authenticate every JS file or pin a publisher.

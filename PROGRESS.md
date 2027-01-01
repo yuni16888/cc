@@ -1,5 +1,9 @@
 # 开发记录
 
+## 0.7.3 当前进度
+
+上游审计、DS 定位和界面、同线程交接、授权同步卡、并发复审、Windows 构建与分层回归均已执行。公开发布须依次核对源码快照、Windows 安装升级任务、制品摘要及匿名下载。测试记录见 TEST_REPORT.md，最终 Windows 运行记录从对应发行页进入。
+
 ## 0.7.2
 
 主分支 feature/native-072。chatgpt_windows 负责配置线索和向导测试，cli_paths 负责助手与 npm 路径，chatgpt_review 负责独立会话和多平台回归。主 Agent 负责控制台、原生参数约束、保存逻辑、审查、构建与交付。最新结果见 TEST_REPORT.md。

@@ -17,7 +17,7 @@ set "ELECTRON_RUN_AS_NODE=1"
 "%~dp0..\..\..\..\DeepSeek Harness.exe" --expose-internals "%~dp0..\..\..\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" %*
 exit /b %errorlevel%
 `
-	root := filepath.Join(t.TempDir(), "DeepSeek Harness")
+	root := filepath.Join(t.TempDir(), "自选位置", "工具 3")
 	write := func(relative string, data []byte) string {
 		path := filepath.Join(root, relative)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -55,7 +55,7 @@ exit /b %errorlevel%
 	trusted := func(path string) bool { return path == exe }
 	reject := func(root string, check func(string) bool) {
 		t.Helper()
-		if a, b := bundledDSHAt(root, check); a != "" || b != "" {
+		if a, b, _ := checkDSHBundle(root, check); a != "" || b != "" {
 			t.Fatalf("unexpected bundle %q %q", a, b)
 		}
 	}
@@ -68,8 +68,15 @@ exit /b %errorlevel%
 	reject(root, trusted)
 	asar := write(archive, valid)
 	reject(root, func(string) bool { return false })
-	if a, b := bundledDSHAt(root, trusted); a != exe || b != filepath.Join(asar, bundledDSHScript) {
+	if a, b, _ := checkDSHBundle(root, trusted); a != exe || b != filepath.Join(asar, bundledDSHScript) {
 		t.Fatalf("missing bundle %q %q", a, b)
+	}
+	paths := []dshCandidate{{exe, "Windows 安装记录"}, {exe, "快捷方式"}}
+	if result := inspectDSH(paths, trusted); !result.usable() || result.Path != exe || result.Source != "Windows 安装记录" {
+		t.Fatalf("valid desktop not selected: %+v", result)
+	}
+	if result := inspectDSH(paths, func(string) bool { return false }); result.usable() || !strings.Contains(result.Issue, "签名") {
+		t.Fatalf("unexpected trust status: %+v", result)
 	}
 	write(wrapper, []byte(launcher+"rem modified"))
 	reject(root, trusted)

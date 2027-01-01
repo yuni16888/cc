@@ -1,6 +1,26 @@
-# A8 AI 0.7.2 开发交接
+# A8 AI 0.7.3 开发交接
 
-## 0.7.2 · 当前交接
+## 0.7.3 · 当前交接
+
+1. 已完成 DS 动态定位、原生线程交替续聊与只读卡片、交接并发保护和已知归属过滤。
+2. 本地 fix/dsh-discovery-073 基于 a8-v0.7.2-preview。公开快照 source-v0.7.3 保留上游 v1.5.5。上版安装程序可作回退，先备份数据。
+3. 未完成个人设备端到端、多日运行、两端同时写入及普通 ChatGPT 历史访问。
+4. 桌面进程可能继续持锁，发言前先关闭对端会话。休眠释放可能停止进程内后台任务。电脑历史无已知所有者时需按信任范围分开项目。详见 KNOWN_ISSUES.md。
+5. 修改集中在 cmd/a8 的 dsh_*、bundled_dsh*、panel、bridge、desktop_apps、index，agent/codex 的 a8_history*、a8_handoff、appserver_session、list，core 的 engine、a8_sessions、a8_handoff、a8_mirror，cmd/cc-connect/main.go、internal/a8、packaging 与文档。用 git diff --stat HEAD^ HEAD 查看公开快照完整清单。
+6. 回归、平台测试、模拟界面与真实进程接力详见 TEST_REPORT.md。原生 Windows 结果从发行页核实。
+7. 下一步用非默认目录安装的官方 DS 检测与对话。验证 Windows 和 iPhone 同一线程三轮，逐次核对线程与原卡片，并测试强制断线、桌面持续持锁、旧卡片点击和 30 分钟过期。普通 ChatGPT 仅跟踪官方公开的个人会话授权范围，禁止读取其他客户端的登录材料。
+8. 恢复开发前按 packaging/README.zh-CN.md 安装构建依赖。
+
+```sh
+git clone --branch source-v0.7.3 https://github.com/yuni16888/cc.git
+cd cc
+git switch -c feature/next
+git diff --stat HEAD^ HEAD
+python3 packaging/a8.py test
+python3 packaging/a8.py build package
+```
+
+## 0.7.2 · 历史交接
 
 1. **已完成**　优先本机助手、可跳过官方登录、三步向导、可跳过 Telegram、多平台权限回归及版本打包脚本。
 2. **版本**　基于上游 v1.5.5，本地 feature/native-072，发布快照 source-v0.7.2。旧版 0.7.1 保留用于回退。原始上游仓库不作发布目标。

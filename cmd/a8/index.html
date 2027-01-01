@@ -12,13 +12,16 @@
 #quickStatus .missing{color:var(--gold)}
 .step button:disabled{cursor:default;opacity:.65}
 </style>
-<aside><div class="brand"><b>A8</b>AI</div><nav style="display:contents" id="nav"></nav><small>v0.7.2 预览版<br>Windows · x64</small></aside>
+<aside><div class="brand"><b>A8</b>AI</div><nav style="display:contents" id="nav"></nav><small>v0.7.3 预览版<br>Windows · x64</small></aside>
 <main><header><div><div class="eyebrow">A8 AI　/　本机控制台</div><h1 id="title">正在连接</h1></div><div class="row"><span class="status" id="status"></span><button data-act="refresh">刷新</button></div></header>
 <section id="view"></section>
 <section hidden id="wizard"><div class="step" id="steps"></div><div class="box">
 <div class="stage"><h2>选择本机助手</h2><p>沿用助手已有的登录、模型和中转站设置。用 CC Switch 切换好后，直接点「下一步」。</p>
-<label>助手</label><select id="Agent"><option value="codex">ChatGPT · Codex</option><option value="dsh">DS · DeepSeek Harness</option><option value="claudecode">Claude · Claude Code</option><option value="opencode">OpenCode</option></select><div id="quickStatus" role="status"></div>
+<label>助手</label><select id="Agent"><option value="codex">Codex · 开发助手</option><option value="dsh">DS · DeepSeek Harness</option><option value="claudecode">Claude · Claude Code</option><option value="opencode">OpenCode</option></select><div id="quickStatus" role="status"></div><p id="codexScope" hidden>可用已有的 Codex 配置提问、写作或编程。这里只连接 Codex 会话，无法读取或续聊普通 ChatGPT 的聊天记录。</p>
+<div id="dshLocation" hidden><p id="dshPath" style="overflow-wrap:anywhere"></p>
+<div class="row"><button data-act="dshFolder">选择 DS 安装目录</button><button data-act="dshScan">重新查找</button></div></div>
 <details id="advanced"><summary>高级设置</summary>
+<label id="handoffChoice"><input type="checkbox" id="handoff"> 让电脑和手机交替使用同一条 Codex 会话<p>回复完成后空闲 5 秒，A8 会释放会话。电脑端点「重试」即可继续。换回手机前请先在电脑关闭该会话。需要保留后台进程时可关闭此项。</p></label>
 <div id="foundApps" aria-live="polite"></div><label id="bridgeChoice" hidden><input type="checkbox" id="UseDesktop"> 使用桌面版内置组件（实验性）</label><p id="agentHint"></p><p id="capability"></p>
 <div class="row"><button data-act="version">检测版本</button><button data-act="install">安装助手</button></div>
 <label>配置名称</label><input id="Label" maxlength="32" placeholder="例如 我的项目 DS"><p>留空将自动命名。同一项目可以添加多个助手。</p>
@@ -52,18 +55,18 @@
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const key=location.hash.slice(1)||sessionStorage.a8;history.replaceState(null,'','/');sessionStorage.a8=key;
 const names=['首页','Telegram 管理','助手管理','中转站','模型','项目','会话','任务','统计','日志','安全设置','聊天平台'],icons=['⌂','✈','◎','⇄','◇','▤','◫','☷','▥','≡','⚙','✉'],fields=['Auth','Label','Agent','Base','Protocol','Key','Model','Models','Dir'];
-let manualBridge=false,nativeFirst=true,localAgents={},evidence={},bundled={},S={},current=0,step=0,id='',user='',timer,busy=false;
+let dshInfo={},manualBridge=false,nativeFirst=true,localAgents={},evidence={},bundled={},S={},current=0,step=0,id='',user='',timer,busy=false;
 function toast(msg,bad=false){clearTimeout(timer);$('notice').className=bad?'bad':'';$('notice').textContent=msg;timer=setTimeout(()=>$('notice').textContent='',bad?15000:6500)}
 function btn(a,t,cls=''){return '<button class="'+cls+'" data-act="'+a+'">'+t+'</button>'}
 function box(title,body){return '<div class="box"><h2>'+title+'</h2>'+body+'</div>'}
 async function api(Action,extra={}){
- const P={ID:id,NativeFirst:nativeFirst&&$('Auth').value==='existing',UseDesktop:$('UseDesktop').checked,TelegramOff:$('TelegramOff').checked,Silent:$('Silent').checked};if(Action==='save')for(const k of ['InputRate','OutputRate','Alert'])P[k]=Number($(k).value);if(['save','models','stream','tools'].includes(Action)){for(const k of fields)P[k]=$(k).value}else if(['authStatus','login','version','install'].includes(Action)){P.Agent=$('Agent').value;P.Auth=$('Auth').value}
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-A8':key},body:JSON.stringify({Action,P,...extra,Token:['save','bot','pair'].includes(Action)?$('Token').value:'',User:user,Auto:$('Auto').checked})});
+ const P={ID:id,KeepCodexOpen:$('Agent').value==='codex'&&!$('handoff').checked,NativeFirst:nativeFirst&&$('Auth').value==='existing',UseDesktop:$('UseDesktop').checked,TelegramOff:$('TelegramOff').checked,Silent:$('Silent').checked};if(Action==='save')for(const k of ['InputRate','OutputRate','Alert'])P[k]=Number($(k).value);if(['save','models','stream','tools'].includes(Action)){for(const k of fields)P[k]=$(k).value}else if(['authStatus','login','version','install'].includes(Action)){P.Agent=$('Agent').value;P.Auth=$('Auth').value}
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-A8':key},body:JSON.stringify({Action,P,DSHTicket:P.Agent==="dsh"&&P.UseDesktop?dshInfo.ticket:undefined,...extra,Token:['save','bot','pair'].includes(Action)?$('Token').value:'',User:user,Auto:$('Auto').checked})});
  if(!r.ok)throw Error('本机连接已失效，请从托盘重新打开控制台');const obj=await r.json();if(obj.error)throw Error(obj.error);return obj
 }
 async function detectBridges(){
  const data=await api('bridges');
- bundled=data.bundled||{};evidence=data.evidence||{};localAgents=data.localAgents||{};
+ dshInfo=data.dsh||{};bundled=data.bundled||{};evidence=data.evidence||{};localAgents=data.localAgents||{};
  for(const [k,label] of Object.entries(localAgents)){
   if(!assistants[k])$('Agent').add(new Option(label,k));
   assistants[k]={name:label,protocols:[],local:true,hint:'使用原版适配器和本机配置。工具权限取决于助手自身的非交互模式。'}
@@ -73,7 +76,7 @@ function preferDesktop(k){return !!bundled[k]&&!S.versions[k]}
 function available(k){return !!(S.versions[k]||localAgents[k]||bundled[k])}
 function bestAgent(){
  const keys=Object.keys(assistants);
- return keys.find(k=>available(k)&&evidence[k])||keys.find(available)||keys.find(k=>evidence[k]||S.desktopApps?.[k]==='installed')||'codex'
+ return keys.find(k=>available(k)&&evidence[k])||keys.find(available)||keys.find(k=>evidence[k]||S.desktopApps?.[k]==='installed'||k==='dsh'&&dshInfo.path)||'codex'
 }
 function refreshChoice(){
  const k=$('Agent').value;
@@ -85,7 +88,7 @@ async function state(){
  $('status').textContent=S.ready?'● 桥接已启动':S.running?'◉ 正在启动':'○ 已停止';$('status').className=S.ready?'ready':'status';
 }
 const assistants={
- codex:{name:'GPT · Codex',protocols:['responses'],hint:'通过 App Server 连接。支持原生会话、逐轮权限设置、执行中补充与协作偏好。'},
+ codex:{name:'Codex · 开发助手',protocols:['responses'],hint:'通过 App Server 连接。支持原生会话、逐轮权限设置、执行中补充与协作偏好。'},
  dsh:{name:'DS · DeepSeek Harness',protocols:['chat'],hint:'通过官方 ACP 模式连接。开发者预览版，首次安装需要下载 Node.js 和依赖，可能需等待数分钟。'},
  claudecode:{name:'CC · Claude Code',protocols:['messages'],hint:'通过 Claude Code CLI 连接。使用原生审批与会话。Windows 上需要符合官方要求的运行环境。'},
  opencode:{name:'OpenCode',protocols:['chat','messages'],hint:'非交互运行，需要审批的操作可能直接被拒绝。'}
@@ -101,7 +104,7 @@ function probe(label,ok,text){
  return '<div class="probe">'+esc(label)+'<span class="'+(ok?'detected':'')+'">'+esc(text)+'</span></div>'
 }
 function foundApps(k,found=!!S.versions[k]){
- const [app,cli]=components[k], status=S.desktopApps?.[k];
+ const [app,cli]=components[k], status=k==='dsh'&&S.desktopApps?.[k]!=='installed'?(dshInfo.path?'installed':'missing'):S.desktopApps?.[k];
  const desktop={installed:'已检测到',missing:'未检测到',unsupported:'仅检测命令行组件'}[status]||'无法确认';
  return probe(app,status==='installed',desktop)+(bundled[k]?probe('内置连接组件',true,'已找到，需检测版本'):'')+probe(cli+' · 独立组件',found,found?'已找到程序':'未找到程序')
 }
@@ -130,8 +133,12 @@ $('UseDesktop').onchange=()=>{manualBridge=true;clearModelFields();setBridge($('
 function showDetection(){
  const k=$('Agent').value,cli=components[k]?.[1]||nameOf(k),found=useBridge(k),version=S.installVersions?.[k],local=!!assistants[k]?.local;
  const desktop=$('UseDesktop').checked, configured=evidence[k], existing=$('Auth').value==='existing';
- const primary=found?(desktop?'发现桌面内置组件':'已找到本机助手'):'需要连接组件';
- const detail=found?(existing?(configured||'由助手使用本机配置，首次回复后确认可用'):'使用高级设置中的认证方式'):
+ $('codexScope').hidden=$('handoffChoice').hidden=k!=='codex';
+ const ds=k==='dsh';
+ $('dshLocation').hidden=!ds;
+ $('dshPath').textContent=ds?(dshInfo.path?[dshInfo.source+' · '+dshInfo.path,dshInfo.issue].filter(Boolean).join('　'):'查找 DeepSeek Harness 无需先打开软件。未找到时，可选择包含 DeepSeek Harness.exe 的文件夹。'):'';
+ const primary=ds&&!found&&dshInfo.path?'已发现 DS 桌面版，仍需要连接组件':found?(desktop?'发现桌面内置组件':'已找到本机助手'):'需要连接组件';
+ const detail=ds&&!found&&dshInfo.issue?'可选择其他安装目录，或点「下一步」确认安装独立组件。':found?(existing?(configured||'由助手使用本机配置，首次回复后确认可用'):'使用高级设置中的认证方式'):
   (local?'请检查助手安装后刷新。':desktop?'请在高级设置中取消内置组件并重试。':'点「下一步」可确认安装 '+cli+'，不会替换原应用。');
  $('quickStatus').innerHTML='<strong class="'+(found?'':'missing')+'">'+esc(primary)+'</strong><small>'+esc(detail)+'</small>';
  $('foundApps').innerHTML=local?probe(cli,found,found?'已找到程序':'未找到程序'):foundApps(k,desktop?S.versions[k]:!!found);
@@ -180,7 +187,7 @@ function wizard(p={},s=0){
  autoLabel='';current=-1;id=p.ID||'';nativeFirst=!id||!!p.NativeFirst;user=S.user||'';$('title').textContent=id?'编辑配置':'新建连接';$('wizard').hidden=false;$('view').hidden=true;
  for(const k of [...fields,'InputRate','OutputRate','Alert'])$(k).value=p[k]||({Auth:id?'custom':'existing',Agent:bestAgent(),Protocol:'responses'}[k]||'');
  for(const k of ['Agent','Label','Dir'])$(k).disabled=!!id;
- manualBridge=false;$('authResult').textContent='';setBridge(id?p.UseDesktop:preferDesktop($('Agent').value));$('advanced').open=s===1||$('Auth').value!=='existing'||!!p.Model;$('Token').value='';$('pairInfo').textContent='';$('catalog').replaceChildren();$('Auto').checked=S.auto;$('TelegramOff').checked=!!p.TelegramOff;$('Silent').checked=!!p.Silent;$('confirm').checked=false;agent();stage(s===1?0:s)
+ $('handoff').checked=!p.KeepCodexOpen;manualBridge=false;$('authResult').textContent='';setBridge(id?p.UseDesktop:preferDesktop($('Agent').value));$('advanced').open=s===1||$('Auth').value!=='existing'||!!p.Model;$('Token').value='';$('pairInfo').textContent='';$('catalog').replaceChildren();$('Auto').checked=S.auto;$('TelegramOff').checked=!!p.TelegramOff;$('Silent').checked=!!p.Silent;$('confirm').checked=false;agent();stage(s===1?0:s)
 }
 const stages=[0,2,3];
 $('TelegramOff').onchange=()=>{$('pairForm').hidden=$('TelegramOff').checked};
@@ -207,7 +214,13 @@ async function view(i){
  h+=p?.TelegramOff?box('连接检查','<p>已跳过 Telegram。请在聊天平台中启用其他连接，再用获准账号发送测试消息。</p>'+btn('go11','聊天平台')):box('连接检查','<p>启动后，向机器人私聊发送 /start 或点开始。看到中文键盘后，请发送「列出当前项目根目录，不要修改文件」，核对真实助手的回答。</p>'+btn('go9','查看日志'))
  }else if(i===1){h=box('私聊白名单','<p>'+esc(S.user?'仅数字 ID '+S.user:'尚未绑定')+'</p><div class="row">'+(p?btn('edit','查看配对设置'):manage)+btn('unbind','解绑','danger')+'</div>')}
  else if(i<=5){h=(i===2?box('本机助手检测',inventory()+await otherAgents()):'')+box(names[i],'<p>每套配置绑定一个项目、助手与模型服务。保存后将设为当前连接。</p>'+manage+S.profiles.map((x,j)=>'<div class="item"><strong>'+esc(x.Label)+'</strong>　'+esc(nameOf(x.Agent))+(x.UseDesktop?'（桌面内置）':'（独立组件）')+'　'+esc(x.Model)+(p===x?'　当前':'')+'<p>'+esc(x.Dir)+'<br>'+esc(x.Auth==='existing'?'沿用助手环境':x.Base)+'</p><div class="row">'+btn('choose'+j,'查看与启用')+btn('addAgent'+j,'同目录添加助手')+btn('remove'+j,'移除配置','danger')+'</div></div>').join(''))}
- else if(i===6){const rows=(await api('sessions')).sessions||[];h=box('当前项目的会话',rows.map(s=>'<div class="item">'+esc(s.name||s.id)+(s.active?'　<strong>当前</strong>':'')+'<br><small>'+esc(s.agent_type)+'　'+esc(s.history_count)+' 条　'+esc(s.updated_at)+'</small></div>').join('')||'暂无记录，请检查连接并在手机上新建聊天。')}
+ else if(i===6){
+  const rows=(await api('sessions')).sessions;
+  const hint=p?.Agent==='codex'?'<p>这里只列出当前连接的 A8 会话。'+(p.TelegramOff?'':'在 Telegram 打开「会话 → 电脑历史」可查当前项目的本机 Codex 记录。')+'普通 ChatGPT 聊天不会同步到这里。</p>':'';
+  const empty=!S.ready?'请先启动当前连接。':!Array.isArray(rows)?'暂时无法读取会话，请刷新或查看日志。':'暂无 A8 会话。请在已连接的平台发送第一条消息。';
+  const items=(rows||[]).map(s=>'<div class="item">'+esc(s.name||s.id)+(s.active?'　<strong>当前</strong>':'')+'<br><small>'+esc(s.agent_type)+'　'+esc(s.history_count)+' 条　'+esc(s.updated_at)+'</small></div>').join('');
+  h=box('当前连接的会话',hint+(items||empty))
+ }
  else if(i===7||i===8){const rows=(await api('tasks')).tasks||[];h=box(i===7?'最近任务':'助手报告的 Token','<p>显示本次连接保留的最近任务。没有用量数据时不推算费用。</p>'+rows.map(t=>'<div class="item">'+esc(t.session)+'　'+esc(i===7?t.phase:t.usage||'用量未知')+'<br><small>'+esc(t.agent)+'　'+esc(t.start)+'　工具 '+esc(t.calls)+' 次</small></div>').join('')||'');if(!rows.length)h+='暂无任务或未启动连接。'}
  else if(i===9){h=box('本次运行日志','<pre>'+esc(S.logs.join('\n')||'暂无日志')+'</pre>')}
  else{h=box('本机保护','<p>密钥由当前 Windows 用户的 DPAPI 加密。管理端只监听本机。配置和会话存放在 %LOCALAPPDATA%\\A8AI。对话和项目文件不使用此加密。</p><div class="row">'+edit+btn('unbind','停止并解绑')+btn('clear','清除配置与桥接历史','danger')+'</div>')}
@@ -246,6 +259,21 @@ async function run(a,profile){
   return
  }
 
+ if(a==='dshFolder'||a==='dshScan'){
+  if(a==='dshFolder'){
+   if($('Auth').value!=='existing'&&!confirm('使用桌面内置组件将切回本机配置并清空当前表单中的模型和密钥，继续？'))return;
+   const result=await api('dshFolder');
+   if(!result.dsh||$('Agent').value!=='dsh')return;
+   dshInfo=result.dsh;bundled.dsh=!!dshInfo.ticket;
+   if($('Auth').value!=='existing')clearModelFields();
+   manualBridge=true;setBridge(true);agent();toast('已确认组件位置，保存连接后记住。');
+  }else{
+   await detectBridges();await state();
+   if($('Agent').value==='dsh'&&$('Auth').value==='existing'){manualBridge=false;setBridge(preferDesktop('dsh'))}
+   agent();toast('查找完成');
+  }
+  return
+ }
  if(a.startsWith('go'))return view(+a.slice(2));
  if(a.startsWith('step'))return stage(+a.slice(4));
  if(a==='refresh'){await detectBridges();await state();if(current<0){refreshChoice();return}return view(current)}
@@ -289,7 +317,7 @@ async function run(a,profile){
  if(['clear','remove','unbind','restart','stop'].includes(a)&&!confirm(({clear:'确认永久清除所有 A8 配置和桥接会话？原生助手与项目文件将保留。',remove:'停止连接并移除此配置？旧桥接数据将保留到执行安全清理。',unbind:'确认停止并解绑？中转站和桥接历史将保留。'})[a]||'当前任务可能中断，确认继续？'))return;
  if(a==='version'){
   const key=$('Agent').value, check=!!useBridge(key), desktop=$('UseDesktop').checked;
-  await detectBridges();await state();refreshChoice();
+  if(key!=='dsh'||!desktop){await detectBridges();await state();refreshChoice()}
   if(desktop!==$('UseDesktop').checked||key!==$('Agent').value||!check||!useBridge(key))return toast('已重新检测，结果见助手下方。未安装或更改任何程序。')
  }
  if(a==='install'){

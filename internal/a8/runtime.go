@@ -15,6 +15,8 @@ import (
 )
 
 type Profile struct {
+	KeepCodexOpen                                             bool
+	DSHDesktopPath                                            string
 	NativeFirst                                               bool
 	UseDesktop                                                bool
 	Auth                                                      string
@@ -249,6 +251,9 @@ func (x Envelope) Apply(c *config.Config) error {
 	}
 	// No APIKey or BaseURL in the provider. In particular, do not trigger
 	// codex.ensureCodexAuth, which mutates the user's native credentials.
+	if p.Agent == "codex" && p.KeepCodexOpen {
+		opts["a8_keep_codex"] = true
+	}
 	project.Agent = config.AgentConfig{Type: agentType, Options: opts, Providers: []config.ProviderConfig{{Name: "a8", Models: models}}}
 	if p.Auth == "existing" || p.Agent == "dsh" || p.Agent == "claudecode" {
 		project.Agent.Providers = nil

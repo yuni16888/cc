@@ -421,6 +421,9 @@ func (s *appServerSession) ensureThread(resumeID string) error {
 		if err := s.request("thread/resume", params, &resp); err != nil {
 			return err
 		}
+		if s.a8 != nil && resp.Thread.ID != resumeID {
+			return fmt.Errorf("codex did not resume the requested thread")
+		}
 		if resp.Thread.ID == "" {
 			return fmt.Errorf("codex app-server resume returned empty thread id")
 		}

@@ -425,6 +425,11 @@ func main() {
 
 		engine := core.NewEngine(proj.Name, agent, platforms, sessionFile, lang)
 		if a8Done != nil {
+			engine.EnableA8SessionPrivacy()
+			if proj.Agent.Type == "codex" {
+				keep, _ := proj.Agent.Options["a8_keep_codex"].(bool)
+				engine.SetA8CodexHandoff(!keep)
+			}
 			for i, p := range platforms {
 				opts := proj.Platforms[i].Options
 				allowed, _ := opts["allow_from"].(string)

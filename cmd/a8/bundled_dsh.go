@@ -20,12 +20,12 @@ import (
 const bundledDSHScript = "dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"
 const bundledDSHWrapperHash = "5f017fef14b7b311414ecaffe272714ab470f9dabc9720687b5e676fcd5115b8"
 
-func bundledDSHAt(root string, trusted func(string) bool) (string, string) {
+func checkDSHBundle(root string, trusted func(string) bool) (string, string, string) {
 	if !filepath.IsAbs(root) || len(filepath.VolumeName(root)) > 2 {
-		return "", ""
+		return "", "", "安装目录或内置组件不完整，或包含重定向路径。"
 	}
 	root = filepath.Clean(root)
-	exe := filepath.Join(root, "DeepSeek Harness.exe")
+	exe := filepath.Join(root, dshDesktopName)
 	wrapper := filepath.Join(root, "resources/runtime/cli/bin/dsh.cmd")
 	archive := filepath.Join(root, "resources/app.asar")
 	// Reject redirected files and directories within this per-user install.
@@ -35,7 +35,7 @@ func bundledDSHAt(root string, trusted func(string) bool) (string, string) {
 			if err != nil || info.Mode()&os.ModeSymlink != 0 ||
 				(p == path && (!info.Mode().IsRegular() || info.Size() == 0 || (p == wrapper && info.Size() > 1024))) ||
 				(p != path && !info.IsDir()) {
-				return "", ""
+				return "", "", "安装目录或内置组件不完整，或包含重定向路径。"
 			}
 			if p == root {
 				break
@@ -43,10 +43,16 @@ func bundledDSHAt(root string, trusted func(string) bool) (string, string) {
 		}
 	}
 	data, err := os.ReadFile(wrapper)
-	if err != nil || fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) != bundledDSHWrapperHash || !trusted(exe) || !bundledDSHArchive(archive) {
-		return "", ""
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) != bundledDSHWrapperHash {
+		return "", "", "此桌面版本的启动入口与支持的版本不一致。"
 	}
-	return exe, filepath.Join(archive, bundledDSHScript)
+	if !trusted(exe) {
+		return "", "", "Windows 未能验证程序签名，未启用内置组件。"
+	}
+	if !bundledDSHArchive(archive) {
+		return "", "", "桌面程序包中未找到兼容的 ACP 入口。"
+	}
+	return exe, filepath.Join(archive, bundledDSHScript), ""
 }
 
 // The official JS entry is a virtual file inside Electron's ASAR, not a

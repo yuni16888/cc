@@ -23,9 +23,8 @@ func inspectDesktopApps(local, programs string, family func(string) string) map[
 		// OpenCode's win-install/src/product.rs specifies the stable
 		// folder, the native executable and its Electron predecessor.
 		"opencode": desktopFiles(programs, "ai.opencode.desktop/opencode-desktop.exe", "ai.opencode.desktop/OpenCode.exe"),
-		// deepseek-harness/apps/desktop/scripts/electron-builder-config.mjs
-		// specifies a per-user NSIS install with this product name.
-		"dsh": desktopFiles(programs, "DeepSeek Harness/DeepSeek Harness.exe"),
+		// DS is discovered separately on refresh, not on every state poll.
+		"dsh": "unknown",
 	}
 }
 

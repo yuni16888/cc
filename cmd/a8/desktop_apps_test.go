@@ -11,7 +11,7 @@ func TestDesktopApps(t *testing.T) {
 	programs := filepath.Join(local, "Programs")
 	missing := func(string) string { return "missing" }
 	for name, state := range inspectDesktopApps(local, programs, missing) {
-		if state != "missing" {
+		if name != "dsh" && state != "missing" {
 			t.Fatalf("%s got %q", name, state)
 		}
 	}
@@ -34,7 +34,7 @@ func TestDesktopApps(t *testing.T) {
 		}
 	}
 	state := inspectDesktopApps(local, programs, missing)
-	if state["claudecode"] != "installed" || state["dsh"] != "installed" || state["opencode"] != "installed" || state["codex"] != "missing" {
+	if state["claudecode"] != "installed" || state["dsh"] != "unknown" || state["opencode"] != "installed" || state["codex"] != "missing" {
 		t.Fatalf("unexpected desktop detection: %v", state)
 	}
 	if desktopFiles("", "OpenCode.exe") != "unknown" || desktopFiles(local, "Programs") != "missing" {

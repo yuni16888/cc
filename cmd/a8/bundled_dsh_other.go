@@ -2,4 +2,6 @@
 
 package main
 
-func bundledDSH() (exe, entry string) { return "", "" }
+func bundledDSHTrusted(string) bool { return false }
+func dshProcessPaths() []string     { return nil }
+func dshShortcutPaths() []string    { return nil }

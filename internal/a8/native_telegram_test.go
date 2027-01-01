@@ -1,13 +1,17 @@
 package a8_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/chenhg5/cc-connect/agent/codex"
+	"github.com/chenhg5/cc-connect/core"
 	"github.com/chenhg5/cc-connect/internal/a8"
 )
 
@@ -94,4 +98,60 @@ func otherNativeModel(t *testing.T, markup string) string {
 	}
 	t.Fatal("no alternate Codex model on the Telegram menu")
 	return ""
+}
+
+// Keep every optional Codex capability and return the real, unwrapped session.
+// The observer is local to this test and cannot influence the idle timer.
+type handoffCodex struct {
+	*codex.Agent
+	starts chan handoffStart
+}
+
+type handoffStart struct {
+	session  core.AgentSession
+	resumeID string
+}
+
+func (a *handoffCodex) StartSession(ctx context.Context, id string) (core.AgentSession, error) {
+	s, err := a.Agent.StartSession(ctx, id)
+	if err == nil {
+		select {
+		case a.starts <- handoffStart{s, id}:
+		default:
+		}
+	}
+	return s, err
+}
+
+func waitNativeHandoff(t *testing.T, e *core.Engine, s *core.Session, starts <-chan handoffStart) string {
+	t.Helper()
+	var first handoffStart
+	select {
+	case first = <-starts:
+	default:
+		t.Fatal("first Codex session was not observed")
+	}
+	thread := s.GetAgentSessionID()
+	if first.resumeID != "" || thread == "" || first.session.CurrentSessionID() != thread || !first.session.Alive() || len(e.ActiveSessionKeys()) != 1 {
+		t.Fatal("expected a live, fresh Codex thread at end of first turn")
+	}
+	// Do not issue any model/menu command while waiting: switching models
+	// can itself trigger a close and would mask an inoperative idle timer.
+	deadline := time.NewTimer(20 * time.Second)
+	defer deadline.Stop()
+	poll := time.NewTicker(50 * time.Millisecond)
+	defer poll.Stop()
+	began := time.Now()
+	for first.session.Alive() || len(e.ActiveSessionKeys()) != 0 {
+		select {
+		case <-deadline.C:
+			t.Fatal("Codex session remained open after the handoff deadline")
+		case <-poll.C:
+		}
+	}
+	if s.GetAgentSessionID() != thread || s.HistoryLen() != 2 {
+		t.Fatal("idle handoff reset the saved thread or transcript")
+	}
+	t.Logf("Codex handoff completed after %s, before any model callback", time.Since(began).Round(time.Millisecond))
+	return thread
 }

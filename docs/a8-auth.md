@@ -1,5 +1,9 @@
 # 在 Windows 上为助手选择认证方式
 
+## 0.7.3 账号和聊天记录的区别
+
+**日常问答与历史记录**　连接能用 GPT 的 Codex 后，可以直接在 TG 问「请把这段话改得礼貌些，只用文字回答」。这条问答保存在 Codex 会话里，仍按你的助手权限运行。普通 ChatGPT 个人聊天列表不能导入或续聊。[CC-Connect 原版说明](https://github.com/chenhg5/cc-connect/blob/v1.5.5/docs/usage.zh-CN.md#L134-L152)介绍了调用内置 Codex 的方式。[OpenAI 授权范围](https://developers.openai.com/siwc/token-sharing-open-source/)明确不包含个人对话。
+
 ## 0.7.2 默认接入
 
 新连接优先使用当前 Windows 用户的助手。CC Switch 等工具已为助手配置好供应商时，保持模型留空即可继续配对。只有需要官方账号时才手动发起登录。配置文件存在不代表账号、套餐或接口已验证。新版保留旧连接记录的组件选择。

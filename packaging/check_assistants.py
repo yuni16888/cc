@@ -30,10 +30,11 @@ def handle(route):
             new_id = str(len(state['profiles']))
             state['profiles'].append(dict(p, ID=new_id, Key=''))
             state.update(selected=new_id)
-        elif action not in ('bridges', 'channels', 'otherCommands', 'version', 'state', 'login', 'authStatus', 'models'):
+        elif action not in ('bridges', 'dshFolder', 'channels', 'otherCommands', 'sessions', 'version', 'state', 'login', 'authStatus', 'models'):
             errors.append('Unexpected API action: ' + action)
         obj = dict(state=state,
-                   bridges=dict(bundled=state['bundles'], evidence=state['evidence'],
+                   dshFolder=dict(dsh=state.get('picked')),
+                   bridges=dict(dsh=state.get('dsh'), bundled=state['bundles'], evidence=state['evidence'],
                                 localAgents=state['localAgents']),
                    channels=dict(channels=[], platforms=['telegram', 'feishu']),
                    otherCommands=dict(commands=dict(gemini=True)),
@@ -82,6 +83,8 @@ def run(page):
     page.on('dialog', lambda dialog: dialog.accept())
     page.goto(ORIGIN + '/#test')
     page.wait_for_selector('[data-act=edit]')
+    click('go6')
+    assert '普通 ChatGPT' in page.inner_text('#view') and '暂时无法读取会话' in page.inner_text('#view')
     state.update(desktopApps=dict.fromkeys(PROTOCOLS, 'installed'),
                  installVersions=dict.fromkeys(PROTOCOLS, '1.2.3'))
     state['versions'] = dict.fromkeys(PROTOCOLS, False)
@@ -96,16 +99,20 @@ def run(page):
     advanced()
     for k in PROTOCOLS:
         page.select_option('#Agent', k)
+        assert page.is_visible('#codexScope') == (k == 'codex')
+        if k == 'codex':
+            assert '无法读取或续聊普通 ChatGPT' in page.inner_text('#codexScope')
         assert '需要连接组件' in page.inner_text('#quickStatus')
         assert '已检测到' in page.inner_text('#foundApps')
         assert '未找到程序' in page.inner_text('#foundApps')
         assert '1.2.3' in page.inner_text('[data-act=install]')
         click('version')
-    assert all(x['Action'] in ('state','otherCommands','bridges') for x in calls), calls
+    assert all(x['Action'] in ('state','otherCommands','bridges','sessions') for x in calls), calls
     page.select_option('#Agent','codex')
     state['bundles'] = dict(codex=True)
     click('refresh')
     assert page.is_checked('#UseDesktop') and page.is_hidden('[data-act=install]')
+    assert page.is_visible('#handoff') and page.is_checked('#handoff')
     assert page.is_disabled('#Auth') and page.input_value('#Auth') == 'existing'
     assert '发现桌面内置组件' in page.inner_text('#quickStatus')
     start = len(calls)
@@ -304,6 +311,35 @@ def run(page):
     assert page.inner_text('#title') == '聊天平台' and '飞书' in page.inner_text('#view')
     assert not errors, errors
     print('Gemini 本机助手、未配对拦截、关闭 Telegram、进入聊天平台通过')
+
+    state.update(user='123456789', dsh=dict(path=r'D:\测试\DeepSeek Harness.exe', source='Windows 安装记录',
+                 issue='Windows 未能验证程序签名，未启用内置组件。'))
+    state['versions']['dsh'] = False
+    state['bundles'] = {}
+    click('refresh')
+    click('go2')
+    click('new')
+    page.select_option('#Agent', 'dsh')
+    click('dshScan')
+    assert '程序签名' in page.inner_text('#dshPath')
+    assert not page.is_checked('#UseDesktop')
+    click('dshFolder')
+    assert not page.is_checked('#UseDesktop')
+    state['picked']=dict(path=r'D:\开发工具\DS\DeepSeek Harness.exe',source='手动选择',ticket='mock-ticket')
+    click('dshFolder')
+    assert page.is_checked('#UseDesktop') and '开发工具' in page.inner_text('#dshPath')
+    advanced()
+    click('version')
+    assert last('version')['DSHTicket']=='mock-ticket'
+    click('next')
+    click('next')
+    page.fill('#Dir',PROJECT)
+    page.check('#confirm')
+    click('next')
+    req=last('save')
+    assert req['DSHTicket']=='mock-ticket' and req['P']['UseDesktop'] and 'DSHDesktopPath' not in req['P']
+    assert not errors, errors
+    print('DS 异常原因、取消选择、自选安装目录、版本校验与保存通过')
 
 
 if __name__ == '__main__':

@@ -1,4 +1,18 @@
-# A8 AI 0.7.2 中文预览版测试报告
+# A8 AI 0.7.3 中文预览版测试报告
+
+## 0.7.3 验证范围
+
+|层次|结果和边界|
+|---|---|
+|本机真实进程|Linux 下真实 Codex 0.180.0 执行 TG 发起、独立进程 resume、回到 TG 三轮。核对线程号、前两轮消息、原卡片 ID、停止同步及模型请求。中间的电脑端是独立 CLI 进程，未操作用户的桌面图形界面。|
+|混合测试|本机 Claude Code、DeepSeek Harness、OpenCode、Codex 使用回环模拟模型服务。Telegram Bot API 用模拟服务，未向真实账号发送消息。未验证个人中转站和模型真实生成质量。|
+|界面模拟|浏览器自动化验证助手检测、普通 ChatGPT 范围提示、自选 DS 目录、取消、保存与修改。Windows 控制台接口由测试数据提供。|
+|Go 回归|常规回归 26 个包通过，包含缓存。另对 platform/... 的 20 个包禁用缓存运行。定向 -race 包括计时器争用、绑定身份、卡片更新、三进程交接、同项目读取。兼容命令归属过滤有独立单测。|
+|Windows x64|交叉编译两个 EXE。隔离 Wine 中用临时注册表、快捷方式和临时进程验证发现逻辑。临时注册表仅在 Wine 运行。测试包跳过 Unix shell 专用用例和两项缺少外部归档的安装测试。|
+|原生 Windows|发布工作流在 Windows 执行发现用例、全新安装、启动、从 0.7.2 升级和卸载。以[对应运行记录](https://github.com/yuni16888/cc/actions/workflows/publish-073.yml?query=branch%3Apublish-073)为准。|
+|未验证|Windows 官方 DS、Codex 桌面 UI、iPhone、真实 Bot、真实模型接口、长时断网与 Server。不声明普通 ChatGPT 历史访问或同线程并发写入。|
+
+复测使用 `python3 packaging/a8.py test`、`go test -tags goolm -count=1 -p 2 ./platform/...` 和 `go test -race ./core ./agent/codex -run 'TestA8(Handoff|Mirror|CodexSnapshot|SessionMenuPrivacy)'`。在已安装对应 Codex 且 PATH 可用的隔离 Linux 环境，按 internal/a8/native_telegram_test.go 准备测试环境，用 `A8_TEST_TELEGRAM_CLI=1 go test -race -count=1 -v ./internal/a8 -run '^TestA8TelegramCodexHandoff$'`。跳过不计入通过。
 
 ## 0.7.2 测试范围
 

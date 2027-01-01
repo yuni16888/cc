@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/chenhg5/cc-connect/agent/codex"
+	"github.com/chenhg5/cc-connect/agent/codex"
 	"github.com/chenhg5/cc-connect/config"
 	"github.com/chenhg5/cc-connect/core"
 	"github.com/chenhg5/cc-connect/internal/a8"
@@ -40,6 +40,12 @@ func TestA8TelegramCodex(t *testing.T) {
 	}
 }
 func checkTelegramAgent(t *testing.T, mode string) {
+	desktopTurn := mode == "ccswitch-handoff"
+	native := mode == "ccswitch" || desktopTurn
+	finalTurn := int32(2)
+	if desktopTurn {
+		finalTurn = 3
+	}
 	extra := mode == "dsh" || mode == "claudecode"
 	bin, err := exec.LookPath("codex")
 	if !extra && err != nil {
@@ -74,9 +80,12 @@ func checkTelegramAgent(t *testing.T, mode string) {
 		}
 		turn := calls.Add(1)
 		model, prompt, text := "gpt-5.4", "mobile-task-proof", reply
-		if mode == "ccswitch" {
+		if native {
 			model = nativeTGModel
-			if turn == 2 {
+			if desktopTurn && turn == 2 {
+				prompt, text = nativeDesktopPrompt, nativeDesktopReply
+			}
+			if turn == finalTurn {
 				model, _ = picked.Load().(string)
 				prompt, text = nativeTGPhrase, nativeTGResponse
 			}
@@ -91,8 +100,11 @@ func checkTelegramAgent(t *testing.T, mode string) {
 			w.WriteHeader(400)
 			return
 		}
-		if mode == "ccswitch" && turn == 2 && (!bytes.Contains(q.Input, []byte("mobile-task-proof")) || !bytes.Contains(q.Input, []byte(reply))) {
-			t.Error("native thread lost prior prompt or answer after Telegram model selection")
+		if native && turn >= 2 && (!bytes.Contains(q.Input, []byte("mobile-task-proof")) || !bytes.Contains(q.Input, []byte(reply))) {
+			t.Error("native thread lost the first Telegram prompt or answer on resume")
+		}
+		if desktopTurn && turn == finalTurn && (!bytes.Contains(q.Input, []byte(nativeDesktopPrompt)) || !bytes.Contains(q.Input, []byte(nativeDesktopReply))) {
+			t.Error("Telegram resume lost the independent desktop exchange")
 		}
 		t.Logf("authorized loopback Responses request %d, model=%s", turn, q.Model)
 		select {
@@ -124,7 +136,7 @@ func checkTelegramAgent(t *testing.T, mode string) {
 	if extra {
 		mobileProfile(t, &x, mode)
 	}
-	if mode == "ccswitch" {
+	if native {
 		nativeSwitchFixture(t, &x, home, relay.URL, key)
 	}
 	if mode == "existing" {
@@ -149,12 +161,17 @@ wire_api = "responses"
 		t.Fatal(err)
 	}
 	project := cfg.Projects[0]
-	if mode == "ccswitch" && (len(project.Agent.Providers) != 0 || project.Agent.Options["provider"] != nil || project.Agent.Options["env"] != nil || project.Agent.Options["model"] != "") {
+	if native && (len(project.Agent.Providers) != 0 || project.Agent.Options["provider"] != nil || project.Agent.Options["env"] != nil || project.Agent.Options["model"] != "") {
 		t.Fatal("A8 replaced the native provider or model")
 	}
 	ag, err := core.CreateAgent(project.Agent.Type, project.Agent.Options)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var starts chan handoffStart
+	if native {
+		starts = make(chan handoffStart, 2)
+		ag = &handoffCodex{Agent: ag.(*codex.Agent), starts: starts}
 	}
 	if mode == "custom" {
 		ps := ag.(core.ProviderSwitcher)
@@ -267,6 +284,9 @@ wire_api = "responses"
 	defer core.ConfigureA8Profiles(nil, nil)
 	engine := core.NewEngine(project.Name, ag, []core.Platform{pl}, filepath.Join(home, "sessions.json"), core.LangChinese)
 	engine.SetA8Access(x.User, false)
+	if native {
+		engine.SetA8CodexHandoff(true)
+	}
 	engine.SetPlatformAccess(pl, x.User, "")
 	engine.SetDisplayConfig(core.DisplayCfg{Mode: "full"})
 	engine.SetDisabledCommands(project.DisabledCommands)
@@ -366,8 +386,72 @@ wire_api = "responses"
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+	hist := s.GetHistory(2)
+	if len(hist) != 2 || !strings.Contains(hist[1].Content, reply) || s.GetAgentSessionID() == "" {
+		t.Fatal("missing final response or thread identity")
+	}
+	if sm.ActiveSessionID("telegram:123456790:123456790") != "" {
+		t.Fatal("unbound account created a session")
+	}
+	if mode == "custom" && tapped != 4 {
+		t.Fatal("missing authorization flow")
+	}
+	if calls.Load() != 1 {
+		t.Errorf("expected one authorized request, got %d", calls.Load())
+	}
+	var thread string
+	if native {
+		thread = waitNativeHandoff(t, engine, s, starts)
+		if desktopTurn {
+			waitCard := func(label string) posted {
+				t.Helper()
+				expired := time.After(22 * time.Second)
+				for {
+					select {
+					case item := <-messages:
+						t.Logf("handoff card: %.105s", item.text)
+						if strings.Contains(item.markup, label) {
+							return item
+						}
+					case <-expired:
+						t.Fatal("missing handoff action", label)
+					}
+				}
+			}
+			updates <- message(20, owner, "📂 会话")
+			tap(waitCard("当前会话"), 21, "当前会话")
+			tap(waitCard("同步电脑"), 22, "同步电脑")
+			tap(waitCard("开启同步"), 23, "开启同步")
+			initial := waitCard("停止同步")
+			if !strings.Contains(initial.text, reply) || strings.Contains(initial.text, "本轮如有可独立") {
+				t.Fatal("first native reply missing from card", initial.text)
+			}
+			runNativeDesktopTurn(t, bin, dir, thread)
+			deadline := time.After(18 * time.Second)
+			for {
+				select {
+				case item := <-messages:
+					if item.method == "editMessageText" && item.id == initial.id && strings.Contains(item.text, nativeDesktopReply) && strings.Contains(item.text, nativeDesktopPrompt) {
+						t.Log("desktop turn reflected on same phone card")
+						tap(item, 24, "停止同步")
+						goto mirrored
+					}
+				case <-deadline:
+					t.Fatal("no desktop update on original phone card")
+				}
+			}
+		mirrored:
+			if calls.Load() != 2 || len(engine.ActiveSessionKeys()) != 0 || s.GetAgentSessionID() != thread {
+				t.Fatal("expected one independent desktop turn while the Telegram agent was idle")
+			}
+		}
+	}
 	var modelMenu posted
-	updates <- message(12, owner, "🧠 模型")
+	menuUpdate := 12
+	if desktopTurn {
+		menuUpdate = 32
+	}
+	updates <- message(menuUpdate, owner, "🧠 模型")
 	for {
 		select {
 		case m := <-messages:
@@ -383,24 +467,10 @@ wire_api = "responses"
 		}
 	}
 checked:
-	hist := s.GetHistory(2)
-	if len(hist) != 2 || !strings.Contains(hist[1].Content, reply) || s.GetAgentSessionID() == "" {
-		t.Fatal("missing final response or thread identity")
-	}
-	if sm.ActiveSessionID("telegram:123456790:123456790") != "" {
-		t.Fatal("unbound account created a session")
-	}
-	if mode == "custom" && tapped != 4 {
-		t.Fatal("missing authorization flow")
-	}
-	if calls.Load() != 1 {
-		t.Errorf("expected one authorized request, got %d", calls.Load())
-	}
-	if mode == "ccswitch" {
+	if native {
 		target := otherNativeModel(t, modelMenu.markup)
 		picked.Store(target)
-		thread := s.GetAgentSessionID()
-		tap(modelMenu, 13, target)
+		tap(modelMenu, 33, target)
 		sent := false
 		wait := time.After(30 * time.Second)
 		for {
@@ -409,7 +479,7 @@ checked:
 				t.Logf("model tap %s %.70s", m.method, m.text)
 				if !sent && strings.Contains(m.text, "模型已切换") && strings.Contains(m.text, target) {
 					sent = true
-					updates <- message(14, owner, nativeTGPhrase)
+					updates <- message(34, owner, nativeTGPhrase)
 				}
 				if sent && strings.Contains(m.text, nativeTGResponse) {
 					for s.Busy() {
@@ -419,7 +489,15 @@ checked:
 						case <-time.After(20 * time.Millisecond):
 						}
 					}
-					if calls.Load() != 2 || s.GetAgentSessionID() != thread || s.HistoryLen() != 4 {
+					select {
+					case next := <-starts:
+						if next.resumeID != thread || next.session.CurrentSessionID() != thread {
+							t.Fatal("Telegram Codex process did not resume the released thread")
+						}
+					default:
+						t.Fatal("no new Codex process observed after idle handoff")
+					}
+					if calls.Load() != finalTurn || s.GetAgentSessionID() != thread || s.HistoryLen() != 4 {
 						t.Fatal("model switch lost the native thread or failed to finish")
 					}
 					return

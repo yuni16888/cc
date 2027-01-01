@@ -290,3 +290,7 @@ Available tags: `no_acp`, `no_claudecode`, `no_codex`, `no_copilot`, `no_cursor`
 0.7 的接入、回归和发布要求见 docs/a8-07-plan.md。测试使用临时项目、独立 HOME 和本机模拟服务。新增托管助手必须检查原生恢复失败分支、用户切换助手后授权撤销、令牌与子进程参数隔离。非托管链路维持上游行为。每次更换 CLI 版本先核对官方包和真实握手。
 
 0.7.2 起，新增本机入口只使用上游支持的程序与固定参数。不可用官方登录探测拦截第三方配置，不收集桌面登录缓存。运行 `python packaging/check_assistants.py` 和 `go test -tags 'goolm a8_fulltest' ./internal/a8 ./cmd/a8 ./cmd/cc-connect -run '^TestA8(Native|FullRegistry|PlatformExamples|NoLoginGate)'`，验证三步流程和各平台独立授权。真实账号、模拟服务、程序构造与仅编译分别记录。
+
+## A8 AI 0.7.3 后续维护
+
+先读 HANDOFF.md。保留多平台、多助手与原版启动模式。上游仓库只用于对照。不要把检测到软件、认证成功、模型可用和个人历史访问混写。不能通过读取个人客户端登录材料实现同步。跨端改动须复验线程号、前两轮上下文、写锁冲突、身份隔离、卡片停止和计时器并发。Windows 发现逻辑不要运行快捷方式或信任显示名。验收分别记录真实进程、模拟接口和未验证的真机行为。

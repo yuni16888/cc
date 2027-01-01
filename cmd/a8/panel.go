@@ -24,6 +24,7 @@ var page []byte
 var channelsJS []byte
 
 type request struct {
+	DSHTicket                 string
 	APIID, APIHash, ProfileID string
 	Channel                   a8.Channel
 	Action, Token, User       string
@@ -38,6 +39,7 @@ type pairing struct {
 func (d *desktop) panel(addr, secret string) http.Handler {
 	var bind pairing
 	var installMu sync.Mutex
+	var selection dshSelection
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -69,19 +71,58 @@ func (d *desktop) panel(addr, secret string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		var res object
 		var err error
+		// A path supplied in the browser JSON is never an execution source.
+		q.P.DSHDesktopPath = ""
+		if q.P.Agent == "dsh" && q.P.UseDesktop && (q.Action == "version" || q.Action == "save" || q.Action == "authStatus" || q.Action == "login") {
+			q.P.DSHDesktopPath, err = selection.selected(q.DSHTicket)
+			if err != nil {
+				_ = json.NewEncoder(w).Encode(object{"error": err.Error()})
+				return
+			}
+		}
 		switch q.Action {
+		case "dshFolder":
+			var folder string
+			folder, err = chooseFolder()
+			if err != nil {
+				err = errors.New("无法打开安装目录选择窗口，请重新检测")
+			} else if folder != "" {
+				candidate := inspectDSH([]dshCandidate{{filepath.Join(folder, dshDesktopName), "手动选择"}}, bundledDSHTrusted)
+				if candidate.Path == "" {
+					err = errors.New("请选择直接包含 DeepSeek Harness.exe 的本机安装目录")
+				} else if !candidate.usable() {
+					err = errors.New(candidate.Issue)
+				} else {
+					res = object{"dsh": selection.set(candidate)}
+				}
+			}
+
 		case "bridges":
 			available := map[string]bool{}
 			for agent := range nativePackages {
 				available[agent] = desktopBridge(agent) != ""
 			}
+			d.Lock()
+			var saved []string
+			for _, p := range d.data.Profiles {
+				if p.UseDesktop && p.Agent == "dsh" && p.DSHDesktopPath != "" {
+					if p.ID == d.data.Selected {
+						saved = append([]string{p.DSHDesktopPath}, saved...)
+					} else {
+						saved = append(saved, p.DSHDesktopPath)
+					}
+				}
+			}
+			d.Unlock()
+			report := selection.set(discoverDSH(saved))
+			available["dsh"] = report.usable()
 			native := map[string]string{}
 			for name, spec := range a8.NativeAdapters {
 				if _, e := localAgent(name); e == nil {
 					native[name] = spec.Label
 				}
 			}
-			res = object{"bundled": available, "evidence": d.nativeStatus(r.Context()), "localAgents": native}
+			res = object{"dsh": report, "bundled": available, "evidence": d.nativeStatus(r.Context()), "localAgents": native}
 		case "otherCommands":
 			res = object{"commands": otherCommands()}
 		case "authStatus", "login":
@@ -142,6 +183,7 @@ func (d *desktop) action(q request, b *pairing) (object, error) {
 		profiles := slices.Clone(d.data.Profiles)
 		for i := range profiles {
 			profiles[i].Key = ""
+			profiles[i].DSHDesktopPath = ""
 			profiles[i].Channels = nil
 		}
 		versions, managedVersions, available := object{}, object{}, object{}

@@ -165,6 +165,8 @@ func (m *a8SessionMenu) route(op, arg, page string) {
 	switch op {
 	case "", "list":
 		m.list(arg, page)
+	case "watch", "follow", "unwatch":
+		m.mirrorAction(op, arg)
 	case "pc", "resume":
 		m.desktop(op, arg)
 	case "hist", "md", "txt", "native":
@@ -367,6 +369,11 @@ func (m *a8SessionMenu) detail(s *Session) {
 	if s == m.active {
 		t = "当前会话 · " + t
 		main = []ButtonOption{a8sb("历史", "hist 10 "+id), btn("阶段总结", "brief")}
+		if sid := s.GetAgentSessionID(); sid != "" {
+			if _, ok := m.agent.(a8SnapshotReader); ok && len(m.platforms) == 1 {
+				main = append(main, a8sb("同步电脑", "watch "+m.token("watch:"+s.ID+":"+sid)))
+			}
+		}
 	}
 	options := []ButtonOption{btn("编辑备忘", "note"), archive, btn("删除", "remove")}
 	if meta.Note != "" {
@@ -477,9 +484,12 @@ func (m *a8SessionMenu) desktop(op, arg string) {
 		return
 	}
 	lo, hi, marker, nav := a8Window(arg, len(visible), 6, "pc %d")
-	t := "电脑历史 · " + a8Assistant(m.agent) + " · " + marker + "\n请先在电脑端结束该回合。选择会话后，下一条消息会请求助手恢复；无法接管其他进程。"
+	t := "电脑历史 · " + a8Assistant(m.agent) + " · " + marker + "\n请先在电脑端结束该回合。选择会话后，下一条消息会请求助手恢复。无法接管其他进程。"
 	if len(visible) == 0 {
 		t += "\n未找到可用会话。"
+		if a8ProfileKey(m.agent) == "codex" {
+			t += "\n这里只列当前项目的本机 Codex 会话。请核对 Windows 用户和项目文件夹。普通 ChatGPT 聊天不会同步。"
+		}
 	}
 	var rows [][]ButtonOption
 	for _, item := range visible[lo:hi] {
@@ -556,3 +566,7 @@ func (m *a8SessionMenu) activate(local *Session, external *AgentSessionInfo, nam
 	}
 	m.detail(m.active)
 }
+
+// EnableA8SessionPrivacy scopes upstream session menus just like the A8
+// computer history menu. Call before connecting any platforms.
+func (e *Engine) EnableA8SessionPrivacy() { e.a8PrivateSessions = true }

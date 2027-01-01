@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.3 中文预览版
+
+**DeepSeek Harness** 不用先启动。选择「DS · DeepSeek Harness」后，A8 会查安装记录、快捷方式、PATH 和正在运行的程序。没有找到时，点「选择 DS 安装目录」，选直接包含 `DeepSeek Harness.exe` 的文件夹。保存后会记住。普通 DeepSeek 聊天客户端与 Harness 功能不同。发现桌面程序仍需验证内置组件、签名和版本。
+
+**Codex 同一条会话** 支持交替发言。等 TG 回复完成并空闲约 5 秒，在电脑原会话点「重试」。电脑回合结束后，先关闭该会话再从 TG 接着聊。恢复失败会保留原会话，不自动创建分支。需要保持后台进程时可在「高级设置」取消交替使用选项。
+
+**手机查看电脑进度** 在仅绑定本人 Telegram 的 Codex 项目中，点「会话 → 当前会话 → 同步电脑 → 开启同步」。30 分钟内每 5 秒检查本机公开记录，有更新时编辑同一张卡片，最多展示最近 4 条消息。可随时停止。仅支持已绑定的原生 Codex 会话，不同步普通 ChatGPT 云聊天，不支持两个客户端同时写入。共享内容会经过 Telegram。
+
+**日常问答与历史记录**　连接能用 GPT 的 Codex 后，可以直接在 TG 问「请把这段话改得礼貌些，只用文字回答」。这条问答保存在 Codex 会话里，仍按你的助手权限运行。普通 ChatGPT 个人聊天列表不能导入或续聊。[CC-Connect 原版说明](https://github.com/chenhg5/cc-connect/blob/v1.5.5/docs/usage.zh-CN.md#L134-L152)介绍了调用内置 Codex 的方式。[OpenAI 授权范围](https://developers.openai.com/siwc/token-sharing-open-source/)明确不包含个人对话。
+
+修复交接时计时器与下一条消息竞争的问题。在 A8 兼容命令中，已知归属的原生记录按聊天身份过滤。保留原有多平台和多助手注册。
+
 ## 0.7.2
 
 - Windows 新连接简化为选助手、绑定 Telegram、授权项目。手动认证、模型与组件控制移入高级设置。
