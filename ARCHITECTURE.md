@@ -1,5 +1,13 @@
 # A8 AI 架构与审计
 
+## 0.7.4 DS 数据路径
+
+核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。
+
+- 使用同一探测连接按 nextCursor 调用 session/list，校验工作目录、去重、拒绝重复或过多游标。标题取自 v7 session_projcache 的 title 行，缺失时显示短 ID。选择后重新核对会话归属，完整 ID 交给官方恢复。
+- 引擎复用闲置计时器，等待审批、运行与排队期间不关闭。DS 按宣告能力执行 session/close，失败时保留会话绑定。处理恢复握手期通知，避免旧消息冒充当前回复。
+- core/a8_mirror.go 复用 Codex 的本人验证、定时取消和 Telegram 编辑接口。agent/acp/a8_dsh_snapshot.go 按当前原生项目与线程只读打开单个记录，在有界流上解析 v4 原生事件。只展示用户及模型公开文本，替换范围内的旧消息和压缩摘要不会显示。
+
 ## 0.7.3 增量
 
 Windows 发现候选路径后由控制台发放选择标识，保存和启动时复查目标。不会执行快捷方式。手动目录随连接保存。

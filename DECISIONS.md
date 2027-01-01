@@ -1,5 +1,11 @@
 # 技术决策
 
+## 0.7.4 原生续聊和只读回显
+
+核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。
+
+恢复使用 ACP session/resume，不拼接 A8 的历史作为新提示。session/close 等待保存，杜绝只杀进程导致的末轮缺失。ACP 不回放旧问答，故仅在已绑定的单平台用户操作下读取原生 v4 记录的公开文本。官方标题缓存仅用于展示，不能作为授权或恢复依据。
+
 ## 0.7.3 技术选择
 
 只读取公开的会话消息和任务事件。Codex 进程释放后保留线程号，手机下一轮严格恢复。共享写锁以官方客户端为准，拒绝自动分叉。桌面历史与 A8 本地消息不合并存储。向导的桌面发现、组件校验、登录状态与模型可用性分别判断。

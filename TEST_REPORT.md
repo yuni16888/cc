@@ -1,4 +1,20 @@
-# A8 AI 0.7.3 中文预览版测试报告
+# A8 AI 0.7.4 中文预览版测试报告
+
+## 0.7.4 DS 会话验收
+
+核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。
+
+|测试|执行与边界|
+|---|---|
+|真实进程|Node 24.22.3、DSH 0.4.0-rc.2，隔离的本机临时项目。独立 headless 建 A，A8 ACP 建 B，再依次从 ACP 恢复 A、B，从独立进程恢复 A，最后回 ACP 恢复 A。校验每次原始 ID、模型请求中先前问答逐条出现一次、无其他会话内容、最后两轮四条回显及完成状态。模型为模拟服务。|
+|手机按钮混合测试|真实 CC-Connect 引擎、Telegram 适配器及 DSH 进程，模拟 Bot API 和模型。手机 A → 独立进程继续 A → 原卡片刷新 → 停止同步 → 手机 B → 电脑会话选回 A → 刷新回显 → 继续 A。核对手机请求、卡片标识、会话和原生上下文。|
+|边界与并发|真实 DS 三条记录强制每页 1 条，排除其他目录。单测覆盖游标重复、握手回放、无效 ID、恢复失败、关闭、旧按钮、身份限制、跨项目、标题缓存、明文和压缩记录、替换范围、工具与思考过滤。核心切换及同步、ACP 与跨进程用例运行竞态检测。|
+|原版回归|26 个 Go 包通过，含缓存。另对 20 个平台包禁用测试缓存。浏览器模拟验证控制台、DS 目录及交替开关。|
+|兼容层|Linux 编译 Windows x64，隔离 Wine 执行控制台 54 项通过、3 项跳过。另 9 项 DS 专项通过。Wine 曾报告符号链接创建成功却无实际文件，修正测试使其单列跳过，增加普通目录拒绝测试。Linux 实测符号链接拦截。|
+|原生 Windows|发布前运行 DS 专项、自定义目录与进程发现、安装、启动、从 0.7.3 升级及卸载。见[Windows 运行记录](https://github.com/yuni16888/cc/actions?query=branch%3Apublish-074)。该任务不调用用户电脑上的桌面应用。|
+|未验证|真实 DS Windows 图形桌面、真实 Telegram/iPhone、真实中转站和模型、Windows Server、长期断网、所有第三方平台线上账号。|
+
+复测见 .agents/skills/a8-regression/SKILL.md。原始运行记录不随安装程序分发，防止混入环境路径与账号资料。
 
 ## 0.7.3 验证范围
 

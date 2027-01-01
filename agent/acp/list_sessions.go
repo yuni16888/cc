@@ -51,13 +51,15 @@ type acpInitializeResult struct {
 			// treat "field present" as "supported" regardless of contents.
 			List   json.RawMessage `json:"list,omitempty"`
 			Resume json.RawMessage `json:"resume,omitempty"`
+			Close  json.RawMessage `json:"close,omitempty"`
 		} `json:"sessionCapabilities"`
 	} `json:"agentCapabilities"`
 }
 
 // acpSessionListResult mirrors a `session/list` response.
 type acpSessionListResult struct {
-	Sessions []acpSessionListEntry `json:"sessions"`
+	Sessions   []acpSessionListEntry `json:"sessions"`
+	NextCursor string                `json:"nextCursor,omitempty"`
 }
 
 type acpSessionListEntry struct {
@@ -157,7 +159,18 @@ func probeInitialize(ctx context.Context, tr *transport) (*acpInitializeResult, 
 // method-not-found / invalid-request — callers interpret that as
 // "unsupported" rather than "real error".
 func probeListSessions(ctx context.Context, tr *transport, cwdFilter string) ([]acpSessionListEntry, error) {
+	page, err := probeSessionPage(ctx, tr, cwdFilter, "")
+	if err != nil || page == nil {
+		return nil, err
+	}
+	return page.Sessions, nil
+}
+
+func probeSessionPage(ctx context.Context, tr *transport, cwdFilter, cursor string) (*acpSessionListResult, error) {
 	params := map[string]any{}
+	if cursor != "" {
+		params["cursor"] = cursor
+	}
 	if cwdFilter != "" {
 		params["cwd"] = cwdFilter
 	}
@@ -174,7 +187,7 @@ func probeListSessions(ctx context.Context, tr *transport, cwdFilter string) ([]
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("acp: parse session/list: %w", err)
 	}
-	return out.Sessions, nil
+	return &out, nil
 }
 
 // ListSessions returns past sessions reported by the ACP agent, scoped
@@ -236,6 +249,9 @@ func (a *Agent) ListSessions(ctx context.Context) ([]core.AgentSessionInfo, erro
 		return nil, nil
 	}
 
+	if a.dsh {
+		return probeDSHSessions(probeCtx, tr, absWorkDir)
+	}
 	entries, err := probeListSessions(probeCtx, tr, absWorkDir)
 	if err != nil {
 		return nil, err

@@ -40,6 +40,10 @@ func TestA8TelegramCodex(t *testing.T) {
 	}
 }
 func checkTelegramAgent(t *testing.T, mode string) {
+	dsHandoff := mode == "dsh-switch"
+	if dsHandoff {
+		mode = "dsh"
+	}
 	desktopTurn := mode == "ccswitch-handoff"
 	native := mode == "ccswitch" || desktopTurn
 	finalTurn := int32(2)
@@ -73,7 +77,11 @@ func checkTelegramAgent(t *testing.T, mode string) {
 	var picked atomic.Value
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if extra {
-			if mobileResponse(t, mode, key, reply, ready, w, r) {
+			answer := reply
+			if dsHandoff {
+				answer = checkDSMobileRequest(t, r, calls.Load(), reply)
+			}
+			if mobileResponse(t, mode, key, answer, ready, w, r) {
 				calls.Add(1)
 			}
 			return
@@ -284,6 +292,10 @@ wire_api = "responses"
 	defer core.ConfigureA8Profiles(nil, nil)
 	engine := core.NewEngine(project.Name, ag, []core.Platform{pl}, filepath.Join(home, "sessions.json"), core.LangChinese)
 	engine.SetA8Access(x.User, false)
+	if dsHandoff {
+		engine.EnableA8SessionPrivacy()
+		engine.EnableA8DSHHandoff()
+	}
 	if native {
 		engine.SetA8CodexHandoff(true)
 	}
@@ -316,7 +328,7 @@ wire_api = "responses"
 		case m := <-messages:
 			t.Logf("nav %d  %.55s", nav, m.text)
 			switch {
-			case nav == 0 && strings.Contains(m.markup, "电脑历史"):
+			case nav == 0 && (strings.Contains(m.markup, "电脑历史") || mode == "dsh" && strings.Contains(m.markup, "电脑会话")):
 				nav++
 				updates <- message(5, owner, "••• 更多")
 			case nav == 1 && strings.Contains(m.text, "更多功能") && strings.Contains(m.markup, "切换助手"):
@@ -398,6 +410,79 @@ wire_api = "responses"
 	}
 	if calls.Load() != 1 {
 		t.Errorf("expected one authorized request, got %d", calls.Load())
+	}
+	if dsHandoff {
+		wait := func(label string) posted {
+			t.Helper()
+			expired := time.After(55 * time.Second)
+			for {
+				select {
+				case item := <-messages:
+					if strings.Contains(item.markup+item.text, label) {
+						return item
+					}
+				case <-expired:
+					t.Fatal("missing DS message or callback", label)
+				}
+			}
+		}
+		released := func() {
+			t.Helper()
+			for len(engine.ActiveSessionKeys()) > 0 {
+				select {
+				case <-timeout:
+					t.Fatal("DSH still active")
+				case <-time.After(100 * time.Millisecond):
+				}
+			}
+		}
+		a := s.GetAgentSessionID()
+		released()
+		updates <- message(20, owner, "📂 会话")
+		tap(wait("当前会话"), 21, "当前会话")
+		detail := wait("同步电脑")
+		if !strings.Contains(detail.text, "DS 最近对话") || !strings.Contains(detail.text, reply) {
+			t.Fatal("missing native preview", detail.text)
+		}
+		tap(detail, 22, "同步电脑")
+		tap(wait("开启同步"), 23, "开启同步")
+		card := wait("停止同步")
+		if !strings.Contains(card.text, reply) {
+			t.Fatal("empty DS card")
+		}
+		externalDSMobileTurn(t, project.Agent, a)
+		edited := wait("computer-result")
+		if edited.method != "editMessageText" || edited.id != card.id || !strings.Contains(edited.text, "computer-alpha") {
+			t.Fatal("desktop message not reflected on original card")
+		}
+		tap(edited, 24, "停止同步")
+		wait("已停止同步")
+		updates <- message(25, owner, "💬 新建")
+		wait("已新建聊天")
+		updates <- message(26, owner, "mobile-task-proof other-beta")
+		wait("other-result")
+		released()
+		if current := sm.GetOrCreateActive("telegram:" + x.User + ":" + x.User).GetAgentSessionID(); current == "" || current == a {
+			t.Fatal("B has wrong ID")
+		}
+		updates <- message(27, owner, "📂 会话")
+		tap(wait("电脑会话"), 28, "电脑会话")
+		label := "mobile-task-proof · " + a[len(a)-5:]
+		tap(wait(label), 29, label)
+		back := wait("刷新回显")
+		if !strings.Contains(back.text, "computer-result") || strings.Contains(back.text, "other-result") {
+			t.Fatal("wrong DS echo", back.text)
+		}
+		tap(back, 30, "刷新回显")
+		wait("刷新回显")
+		updates <- message(31, owner, "mobile-task-proof return-alpha")
+		wait("alpha-final")
+		released()
+		if s.GetAgentSessionID() != a || sm.ActiveSessionID("telegram:"+x.User+":"+x.User) != s.ID || calls.Load() != 4 {
+			t.Fatal("failed to restore A")
+		}
+		t.Log("DS: phone A, external process A, original card updated, phone B, chose native A, refreshed and continued A")
+		return
 	}
 	var thread string
 	if native {

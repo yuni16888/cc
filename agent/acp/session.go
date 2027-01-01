@@ -23,13 +23,17 @@ import (
 const toolInputCacheMaxEntries = 1000
 
 type acpSession struct {
-	dsh     *dshCatalog
-	workDir string
-	events  chan core.Event
-	ctx     context.Context
-	cancel  context.CancelFunc
-	wg      sync.WaitGroup
-	alive   atomic.Bool
+	dsh         *dshCatalog
+	dshCanClose bool
+	dshPrompted atomic.Bool
+	closeOnce   sync.Once
+	closeErr    error
+	workDir     string
+	events      chan core.Event
+	ctx         context.Context
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
+	alive       atomic.Bool
 
 	cmd *exec.Cmd
 	tr  *transport
@@ -114,11 +118,12 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 		cancel:        cancel,
 		permByID:      make(map[string]permState),
 		toolInputByID: make(map[string]string),
-		acpSessID:     cfg.resumeSessionID,
 		callbacks:     cfg.callbacks,
 	}
 	if cfg.dsh {
 		s.dsh = &dshCatalog{provider: cfg.dshProvider}
+	} else {
+		s.acpSessID = cfg.resumeSessionID
 	}
 	s.alive.Store(true)
 
@@ -237,6 +242,9 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 // session/new, and caches any modes the server advertises so
 // SetLiveMode / PermissionModes can answer correctly.
 func (s *acpSession) handshake(resumeSessionID string, authMethod string) error {
+	if s.dsh != nil && resumeSessionID != "" && !validDSHSessionID(resumeSessionID) {
+		return fmt.Errorf("DeepSeek Harness 会话标识无效，请重新选择会话")
+	}
 	initParams := map[string]any{
 		"protocolVersion": 1,
 		"clientCapabilities": map[string]any{
@@ -269,6 +277,13 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 	}
 	listSupported := len(initOut.AgentCapabilities.SessionCapabilities.List) > 0
 	resumeSupported := len(initOut.AgentCapabilities.SessionCapabilities.Resume) > 0
+	if s.dsh != nil {
+		// DSH advertises ACP capabilities as objects. A present but null
+		// value is not a promise that the corresponding method exists.
+		caps := initOut.AgentCapabilities.SessionCapabilities
+		resumeSupported = bytes.HasPrefix(bytes.TrimSpace(caps.Resume), []byte("{"))
+		s.dshCanClose = bytes.HasPrefix(bytes.TrimSpace(caps.Close), []byte("{"))
+	}
 	slog.Debug("acp: initialized",
 		"protocol", initOut.ProtocolVersion,
 		"load_session", initOut.AgentCapabilities.LoadSession,
@@ -308,8 +323,8 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 		case initOut.AgentCapabilities.LoadSession:
 			resumeMethod = "session/load"
 		}
-		// Both resume methods may replay conversation history the way
-		// `session/load` does, and a long replay can fill the bounded
+		// DSH notifications are gated until the first prompt. Other
+		// ACP backends may replay history and a long replay can fill the bounded
 		// events channel and stall the transport read loop. PR #2038
 		// addresses that with a `replaying` guard on acpSession; it is
 		// not merged yet, so this call site cannot set the flag. When
@@ -324,7 +339,7 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 			})
 			if err != nil {
 				if s.dsh != nil {
-					return fmt.Errorf("DeepSeek Harness 恢复失败，请确认会话与项目目录匹配。未自动新建会话")
+					return fmt.Errorf("DeepSeek Harness 恢复失败。请确认项目目录匹配，关闭电脑端占用的会话后重试。原会话已保留")
 				}
 				slog.Warn("acp: session resume failed, starting new session",
 					"method", resumeMethod, "error", err)
@@ -344,6 +359,11 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 					// the only evidence it happened.
 					slog.Debug("acp: parse resume result failed, keeping requested session id",
 						"method", resumeMethod, "error", uerr)
+				}
+				// DSH returns configOptions without an ID. JSON null also
+				// unmarshals into a zero-valued struct but confirms nothing.
+				if s.dsh != nil && rr.SessionID == "" && rr.ConfigOptions == nil {
+					return fmt.Errorf("DeepSeek Harness 未确认恢复原会话")
 				}
 				// A successful resume acknowledges the id we asked for.
 				// Servers may echo it back, but some (e.g. servers that
@@ -382,6 +402,9 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 	}
 	if err := json.Unmarshal(newRes, &sn); err != nil {
 		return fmt.Errorf("acp: parse session/new: %w", err)
+	}
+	if s.dsh != nil && !validDSHSessionID(sn.SessionID) {
+		return fmt.Errorf("DeepSeek Harness 未返回有效会话标识")
 	}
 	if sn.SessionID == "" {
 		return fmt.Errorf("acp: session/new: empty sessionId")
@@ -665,7 +688,9 @@ func (s *acpSession) onNotification(method string, params json.RawMessage) {
 		slog.Debug("acp: notification", "method", method)
 		return
 	}
-	if s.dsh != nil && !s.dshOwnsUpdate(params) {
+	// DSH resumes the saved journal internally. Do not relay unsolicited
+	// history (or cache its tool calls) before our first real prompt.
+	if s.dsh != nil && (!s.dshPrompted.Load() || !s.dshOwnsUpdate(params)) {
 		return
 	}
 	s.cacheToolCallInput(params)
@@ -1012,6 +1037,9 @@ func (s *acpSession) Send(prompt string, messageID string, images []core.ImageAt
 
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
+	if s.dsh != nil && !s.alive.Load() {
+		return fmt.Errorf("acp: session closed")
+	}
 
 	filePaths := core.SaveFilesToDisk(s.workDir, messageID, files)
 	prompt = core.AppendFileRefs(prompt, filePaths)
@@ -1034,6 +1062,9 @@ func (s *acpSession) Send(prompt string, messageID string, images []core.ImageAt
 
 	slog.Debug("acp: sending session/prompt", "session_id", sid, "prompt_len", len(prompt))
 	s.promptInFlight.Add(1)
+	if s.dsh != nil {
+		s.dshPrompted.Store(true)
+	}
 	res, err := s.tr.call(s.ctx, "session/prompt", params)
 	if err != nil {
 		s.promptInFlight.Add(-1)
@@ -1182,7 +1213,27 @@ func (s *acpSession) Alive() bool {
 }
 
 func (s *acpSession) Close() error {
-	s.alive.Store(false)
+	s.closeOnce.Do(func() { s.closeErr = s.closeSession() })
+	return s.closeErr
+}
+
+func (s *acpSession) closeSession() error {
+	wasAlive := s.alive.Swap(false)
+	var flushErr error
+	// session/close drains DSH's pending writes and drops its session
+	// ownership before the desktop resumes. DSH also cancels a running
+	// prompt, so do not skip the flush if Send still holds sendMu when
+	// its result has just been received by the engine.
+	if s.dsh != nil && wasAlive && s.dshCanClose && s.ctx.Err() == nil {
+		if id := s.currentACPSessionID(); id != "" {
+			// Cancel the process as well as the RPC if the pipe stops draining.
+			timeout := time.AfterFunc(3*time.Second, s.cancel)
+			ack, err := s.tr.call(s.ctx, "session/close", map[string]string{"sessionId": id})
+			if !timeout.Stop() || err != nil || !bytes.HasPrefix(bytes.TrimSpace(ack), []byte("{")) {
+				flushErr = fmt.Errorf("DeepSeek Harness 未确认会话已保存并关闭")
+			}
+		}
+	}
 	s.cancel()
 	if s.cmd != nil && s.cmd.Process != nil {
 		_ = s.cmd.Process.Kill()
@@ -1190,6 +1241,11 @@ func (s *acpSession) Close() error {
 	done := make(chan struct{})
 	go func() {
 		s.wg.Wait()
+		if s.dsh != nil {
+			// An interrupted Send may still be posting its terminal event.
+			s.sendMu.Lock()
+			defer s.sendMu.Unlock()
+		}
 		close(done)
 	}()
 	select {
@@ -1197,8 +1253,11 @@ func (s *acpSession) Close() error {
 		close(s.events)
 	case <-time.After(8 * time.Second):
 		slog.Warn("acp: close timed out waiting for I/O loop")
+		if s.dsh != nil {
+			return fmt.Errorf("DeepSeek Harness 进程未确认退出")
+		}
 	}
-	return nil
+	return flushErr
 }
 
 // summarizeACPToolInput extracts a human-readable summary from ACP tool rawInput.

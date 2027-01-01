@@ -429,6 +429,10 @@ func main() {
 			if proj.Agent.Type == "codex" {
 				keep, _ := proj.Agent.Options["a8_keep_codex"].(bool)
 				engine.SetA8CodexHandoff(!keep)
+			} else if enabled, _ := proj.Agent.Options["a8_dsh"].(bool); enabled {
+				if keep, _ := proj.Agent.Options["a8_keep_dsh"].(bool); !keep {
+					engine.EnableA8DSHHandoff()
+				}
 			}
 			for i, p := range platforms {
 				opts := proj.Platforms[i].Options

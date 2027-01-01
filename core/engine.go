@@ -4448,6 +4448,8 @@ func (e *Engine) processInteractiveMessageWith(p Platform, msg *Message, session
 			notice = "无法恢复原会话。已保留会话绑定，本条消息未发送给助手。请检查本机助手与项目目录后重试，或手动新建会话。"
 			if agent.Name() == "codex" {
 				notice = "无法恢复这条 Codex 会话，消息未发送给助手。若电脑正在使用，请先结束该回合并关闭这条会话，再回到这里重发。原会话已保留。"
+			} else if a8ProfileKey(agent) == "dsh" {
+				notice = "无法恢复这条 DS 会话，消息未发送给助手。请先在电脑结束回合并关闭该会话，核对项目文件夹和 DS 配置后重发。原会话已保留。"
 			}
 		}
 		if a8Ticket.binding.owner != "" {
@@ -4750,10 +4752,10 @@ func (e *Engine) getOrCreateInteractiveStateWith(sessionKey string, p Platform, 
 	closeSettled := e.awaitSessionClose(sessionKey)
 
 	e.interactiveMu.Lock()
-	// A8 Codex may have entered its idle handoff between the wait and the
+	// An A8 assistant may have entered its idle handoff between the wait and the
 	// lock. The reaper registers under interactiveMu. Never wait while
 	// holding that lock, since teardown needs it to retire the old state.
-	handoff := a8RequiresResume(e.agent) && e.agent.Name() == "codex"
+	handoff := a8HandoffAgent(e.agent)
 	for handoff && closeSettled {
 		e.closingMu.Lock()
 		closing := e.closingSessions[sessionKey] != nil
@@ -4896,8 +4898,8 @@ func (e *Engine) getOrCreateInteractiveStateWith(sessionKey string, p Platform, 
 	// Starting fresh loses this conversation's history, but resuming would put
 	// two live agents on one transcript — both replying, both calling tools.
 	if validationErr == nil && startSessionID != "" && (!closeSettled || e.consumeUnsafeResume(sessionKey)) {
-		if requireResume && agent.Name() == "codex" {
-			validationErr = fmt.Errorf("previous Codex session is still closing")
+		if requireResume && a8HandoffAgent(agent) {
+			validationErr = fmt.Errorf("previous assistant session is still closing")
 		} else {
 			slog.Warn("previous agent process not confirmed dead, starting a fresh session instead of resuming",
 				"session_key", sessionKey, "abandoned_session_id", startSessionID)
@@ -5204,7 +5206,7 @@ func (e *Engine) cleanupInteractiveStateForIdleToken(sessionKey string, expected
 	}
 	// Publish the handoff before making the slot appear vacant, including
 	// the time spent waiting for an unsolicited reader to shut down.
-	handoff := a8RequiresResume(e.agent) && e.agent.Name() == "codex"
+	handoff := a8HandoffAgent(e.agent)
 	if handoff {
 		// A reader finishing during a foreground turn can re-arm the timer
 		// after its cancellation. Never retire a process in use.

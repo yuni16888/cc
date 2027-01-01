@@ -1,5 +1,9 @@
 # 在 Windows 上为助手选择认证方式
 
+## 0.7.4 DS 会话库
+
+在电脑选 **DS · DeepSeek Harness**，认证选 **沿用本机助手配置**。使用和桌面端相同的 Windows 用户、DS 数据目录及项目文件夹。已有可用的 DS 中转站配置也可以沿用。单独在 A8 填写密钥或中转站会使用独立会话库，看不到原桌面会话。
+
 ## 0.7.3 账号和聊天记录的区别
 
 **日常问答与历史记录**　连接能用 GPT 的 Codex 后，可以直接在 TG 问「请把这段话改得礼貌些，只用文字回答」。这条问答保存在 Codex 会话里，仍按你的助手权限运行。普通 ChatGPT 个人聊天列表不能导入或续聊。[CC-Connect 原版说明](https://github.com/chenhg5/cc-connect/blob/v1.5.5/docs/usage.zh-CN.md#L134-L152)介绍了调用内置 Codex 的方式。[OpenAI 授权范围](https://developers.openai.com/siwc/token-sharing-open-source/)明确不包含个人对话。

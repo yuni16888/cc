@@ -1,5 +1,17 @@
 # A8 AI 会话与历史
 
+## 0.7.4 DeepSeek Harness 同一会话与回显
+
+1. 在电脑选 **DS · DeepSeek Harness**，认证选 **沿用本机助手配置**。使用和桌面端相同的 Windows 用户、DS 数据目录及项目文件夹。已有可用的 DS 中转站配置也可以沿用。单独在 A8 填写密钥或中转站会使用独立会话库，看不到原桌面会话。
+2. 先让电脑上的 DS 完成本轮并关闭那条会话。手机私聊机器人，点 **会话 → 电脑会话**，按标题或短 ID 选择。列表按创建时间从新到旧，支持翻页。有的版本或旧会话没有可用标题，可以选中后在 A8 里重命名。
+3. 选中后先看 **DS 最近对话**，再直接发消息。DS 会按原 ID 恢复自己的上下文。切去其他会话后，也可从「会话」点之前的条目再点「切换会话」。如果恢复失败，A8 保留原绑定，请先关闭占用它的客户端，再重发消息。
+4. 换回电脑前等手机这一轮结束，空闲约 5 秒后 A8 开始保存并释放会话。关闭期间可能还要等几秒。电脑上重新打开原记录即可继续。一次只在一端发消息。需要进程长期运行时，在助手高级设置中关闭 DS 交替使用选项。
+5. 仅启用本人 Telegram 私聊时，点 **会话 → 当前会话 → 刷新回显** 可查看电脑最近保存的公开消息。点 **同步电脑 → 开启同步** 后，每 5 秒轮询，有变化时更新同一张卡片，最多 30 分钟。可点「停止同步」。卡片会把内容发送到 Telegram，请勿在会话中输入凭据。
+
+回显最多 4 条公开文字，每条预览约 360 字。DS 自行决定恢复的上下文长度，受模型窗口和压缩影响。回显不会把聊天全文复制给模型。v4 本机文件无法读取时，若有 A8 本地消息，会单独标注来源。原生会话即使不能预览，也可以尝试通过官方接口恢复。
+
+核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。
+
 ## 0.7.3 同一条 Codex 记录
 
 **Codex 同一条会话** 支持交替发言。等 TG 回复完成并空闲约 5 秒，在电脑原会话点「重试」。电脑回合结束后，先关闭该会话再从 TG 接着聊。恢复失败会保留原会话，不自动创建分支。需要保持后台进程时可在「高级设置」取消交替使用选项。

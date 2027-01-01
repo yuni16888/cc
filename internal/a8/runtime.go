@@ -15,7 +15,7 @@ import (
 )
 
 type Profile struct {
-	KeepCodexOpen                                             bool
+	KeepCodexOpen, KeepDSHOpen                                bool
 	DSHDesktopPath                                            string
 	NativeFirst                                               bool
 	UseDesktop                                                bool

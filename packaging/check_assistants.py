@@ -320,6 +320,7 @@ def run(page):
     click('go2')
     click('new')
     page.select_option('#Agent', 'dsh')
+    assert '电脑会话' in page.inner_text('#dshScope')
     click('dshScan')
     assert '程序签名' in page.inner_text('#dshPath')
     assert not page.is_checked('#UseDesktop')
@@ -331,6 +332,8 @@ def run(page):
     advanced()
     click('version')
     assert last('version')['DSHTicket']=='mock-ticket'
+    assert page.is_checked('#dshHandoff') and page.is_visible('#dshHandoff')
+    page.uncheck('#dshHandoff')
     click('next')
     click('next')
     page.fill('#Dir',PROJECT)
@@ -338,6 +341,7 @@ def run(page):
     click('next')
     req=last('save')
     assert req['DSHTicket']=='mock-ticket' and req['P']['UseDesktop'] and 'DSHDesktopPath' not in req['P']
+    assert req['P']['KeepDSHOpen']
     assert not errors, errors
     print('DS 异常原因、取消选择、自选安装目录、版本校验与保存通过')
 

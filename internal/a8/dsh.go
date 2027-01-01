@@ -16,6 +16,9 @@ func configureDSH(x Envelope, p Profile, opts map[string]any) error {
 	opts["cmd"] = append([]string{x.Binary}, x.Prefix...)
 	opts["display_name"] = "DeepSeek Harness"
 	opts["a8_dsh"] = true
+	if p.KeepDSHOpen {
+		opts["a8_keep_dsh"] = true
+	}
 	delete(opts, "provider")
 	env := map[string]string{"DSH_PERMISSION_MODE": "read-only", "DSH_TELEMETRY_DISABLED": "1"}
 	opts["env"] = env

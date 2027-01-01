@@ -1,6 +1,26 @@
-# A8 AI 0.7.3 开发交接
+# A8 AI 0.7.4 开发交接
 
-## 0.7.3 · 当前交接
+## 0.7.4 · 当前交接
+
+1. 已完成 ACP 恢复、同项目列表、标题、最近消息回显、同步卡与跨进程测试。已保留旧助手、平台和认证路径。
+2. 本地分支 feature/dsh-handoff-074，基线 a8-v0.7.3-preview，公开快照 source-v0.7.4，Windows x64 中文预览版。
+3. 未完成真实设备、多日运行、其他 DS 后端及版本验证。上游锁限制双端同时写入。
+4. 需要沿用本机配置和同一项目目录。单独配置的提供商继续隔离。大文件、压缩、刷新与进程后台运行限制见 KNOWN_ISSUES.md。
+5. 改动集中在 agent/acp 的 list_sessions、session、a8_dsh_*，core 的 engine、a8_sessions、a8_handoff、a8_mirror，internal/a8 的 runtime、dsh、telegram 与验证用例，cmd/a8/index.html、cmd/cc-connect/main.go、go.mod、go.sum、packaging、项目技能及中文文档。公开分支用 git diff --stat HEAD^ HEAD 查看。
+6. 六轮同一上下文、TG 模拟联动、回显安全检查与平台回归见 TEST_REPORT.md。原生 Windows 安装结果见该版发行页。
+7. 下次首要任务为真实 Windows DS 和 iPhone 测试。分别建立两条带不同内容的会话，交替恢复，检查独占拒绝后重发、30 分钟过期、压缩后回显及重启后继续。仅记录脱敏结果。
+8. 恢复命令如下。编译依赖详见 packaging/README.zh-CN.md。
+
+```sh
+git clone --branch source-v0.7.4 https://github.com/yuni16888/cc.git
+cd cc
+git switch -c feature/next
+git diff --stat HEAD^ HEAD
+python3 packaging/a8.py test
+python3 packaging/a8.py build package
+```
+
+## 0.7.3 · 历史交接
 
 1. 已完成 DS 动态定位、原生线程交替续聊与只读卡片、交接并发保护和已知归属过滤。
 2. 本地 fix/dsh-discovery-073 基于 a8-v0.7.2-preview。公开快照 source-v0.7.3 保留上游 v1.5.5。上版安装程序可作回退，先备份数据。

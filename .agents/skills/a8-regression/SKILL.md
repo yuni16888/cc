@@ -20,3 +20,9 @@ go test -tags goolm -p 2 ./platform/...
 ```
 
 监测真实的原生会话标识和测试服务收到的请求，核对跨地址隔离、拒绝后文件状态、任务卡消息标识及用户授权。DSH 首次启动较慢，资源紧张时分开运行编译和集成测试。
+
+0.7.4 及以后，DS 跨端改动须在隔离环境使用真实 DSH 和回环模拟模型。设置 A8_TEST_DSH 指向官方 lib/bin.js，使用 Node 24。执行以下命令，逐项排除 SKIP。验证两条会话只有各自的历史、外部进程释放后能接回、问答回显正确、单卡更新与过期操作拦截。只读检查 DS 原生 v4 公开文本，不读取个人账号或实际聊天文件。
+
+```sh
+A8_TEST_TELEGRAM_CLI=1 go test -count=1 -race -p 1 -v ./agent/acp ./core ./internal/a8 -run '^TestA8(DSH|TelegramDSH|Mirror|Handoff)'
+```

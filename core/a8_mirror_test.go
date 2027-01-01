@@ -35,7 +35,7 @@ func TestA8MirrorCardUpdates(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		a8WatchCodex(ctx, reader, "native-one", p, true, "test", func() bool { return ctx.Err() == nil }, 10*time.Millisecond)
+		a8WatchNative(ctx, a8Reader(reader), "native-one", p, true, "test", func() bool { return ctx.Err() == nil }, 10*time.Millisecond)
 	}()
 	first := p.wait(t, "手机消息")
 	second := p.wait(t, "电脑消息")

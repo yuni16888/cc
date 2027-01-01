@@ -261,7 +261,7 @@ func (m *a8SessionMenu) title(s *Session) string {
 	}
 	for _, h := range s.History {
 		if h.Role == "user" {
-			return "对话 · " + a8OneLine(h.Content, 26)
+			return "对话 · " + a8OneLine(a8TaskClean(h.Content, 100), 26)
 		}
 	}
 	return "新聊天 · " + s.CreatedAt.Format("01-02 15:04")
@@ -340,6 +340,10 @@ func (m *a8SessionMenu) detail(s *Session) {
 	if typ == "" {
 		typ = m.agent.Name()
 	}
+	ds := a8ProfileKey(m.agent) == "dsh"
+	if ds {
+		typ = "DeepSeek Harness"
+	}
 	model := "未报告"
 	if sw, ok := m.agent.(ModelSwitcher); ok && sw.GetModel() != "" {
 		model = sw.GetModel()
@@ -349,10 +353,37 @@ func (m *a8SessionMenu) detail(s *Session) {
 		t += "\n会话曾选模型  " + a8OneLine(meta.Model, 160)
 	}
 	if meta.Note != "" {
-		t += "\n\n备忘\n" + meta.Note
+		if ds && s == m.active {
+			t += "\n\n备忘\n" + a8TaskClean(meta.Note, 160)
+		} else {
+			t += "\n\n备忘\n" + meta.Note
+		}
 	}
-	for _, h := range s.GetHistory(2) {
-		t += "\n\n" + a8Role(h.Role) + " · " + a8OneLine(h.Content, 140)
+	reader := a8Reader(m.agent)
+	if ds {
+		sid := s.GetAgentSessionID()
+		if sid != "" && s == m.active && reader.read != nil && m.a8BoundSource(m.p, m.msg, true) {
+			entries, _, err := reader.read(m.ctx, sid)
+			if m.sm.ActiveSessionID(m.user) != s.ID || s.GetAgentSessionID() != sid || !m.a8BoundSource(m.p, m.msg, true) {
+				m.stale()
+				return
+			}
+			if err == nil && len(entries) > 0 {
+				t += "\n\nDS 最近对话" + a8RecentText(entries)
+			} else {
+				t += "\n\n暂时没有可回显的 DS 原生记录。"
+				if h := s.GetHistory(2); len(h) > 0 {
+					t += "以下为 A8 本地记录。" + a8RecentText(h)
+				}
+			}
+			t += "\n\n请先在电脑关闭这条会话，再发消息继续。"
+		} else if h := s.GetHistory(2); len(h) > 0 {
+			t += "\n\nA8 本地记录" + a8RecentText(h)
+		}
+	} else {
+		for _, h := range s.GetHistory(2) {
+			t += "\n\n" + a8Role(h.Role) + " · " + a8OneLine(h.Content, 140)
+		}
 	}
 	btn := func(label, action string) ButtonOption { return a8sb(label, action+" "+id) }
 	pin, fav, archive := btn("置顶", "pin"), btn("收藏", "fav"), btn("归档", "archive")
@@ -369,8 +400,11 @@ func (m *a8SessionMenu) detail(s *Session) {
 	if s == m.active {
 		t = "当前会话 · " + t
 		main = []ButtonOption{a8sb("历史", "hist 10 "+id), btn("阶段总结", "brief")}
+		if ds && reader.read != nil && len(m.platforms) == 1 && s.GetAgentSessionID() != "" {
+			main = []ButtonOption{btn("刷新回显", "detail"), a8sb("本地历史", "hist 10 "+id), btn("阶段总结", "brief")}
+		}
 		if sid := s.GetAgentSessionID(); sid != "" {
-			if _, ok := m.agent.(a8SnapshotReader); ok && len(m.platforms) == 1 {
+			if reader.read != nil && len(m.platforms) == 1 {
 				main = append(main, a8sb("同步电脑", "watch "+m.token("watch:"+s.ID+":"+sid)))
 			}
 		}
@@ -454,14 +488,37 @@ func (m *a8SessionMenu) list(filter, page string) {
 	for _, r := range items[lo:hi] {
 		rows = append(rows, []ButtonOption{a8sb(a8OneLine(r.title, 28), "detail "+r.token)})
 	}
-	rows = append(rows, nav, []ButtonOption{a8sb("本地", "list"), a8sb("收藏", "list fav"), a8sb("归档", "list archive"), a8sb("搜索", "search")}, []ButtonOption{a8sb("电脑历史", "pc"), a8sb("当前会话", "detail "+m.token(m.active.ID)), {Text: "首页", Data: "cmd:/a8"}})
+	pcLabel := "电脑历史"
+	if a8ProfileKey(m.agent) == "dsh" {
+		pcLabel = "电脑会话"
+	}
+	rows = append(rows, nav, []ButtonOption{a8sb("本地", "list"), a8sb("收藏", "list fav"), a8sb("归档", "list archive"), a8sb("搜索", "search")}, []ButtonOption{a8sb(pcLabel, "pc"), a8sb("当前会话", "detail "+m.token(m.active.ID)), {Text: "首页", Data: "cmd:/a8"}})
 	m.show(t, rows...)
+}
+
+// A DSH title may be derived from a prompt. Only expose it to the
+// locally bound private owner, and only for the visible ACP results.
+func (m *a8SessionMenu) dsLabel(item AgentSessionInfo) string {
+	if a8ProfileKey(m.agent) != "dsh" || !m.a8BoundSource(m.p, m.msg, true) {
+		return item.Summary
+	}
+	if r, ok := m.agent.(interface{ A8DSHLabel(string) string }); ok {
+		if v := strings.TrimSpace(r.A8DSHLabel(item.ID)); v != "" && !a8Sensitive.MatchString(v) {
+			id := []rune(item.ID)
+			return a8OneLine(v, 20) + " · " + string(id[max(0, len(id)-5):])
+		}
+	}
+	return item.Summary
 }
 
 func (m *a8SessionMenu) desktop(op, arg string) {
 	catalog, err := m.agent.ListSessions(m.ctx)
 	if err != nil {
 		m.tell("读取电脑历史失败，请检查本地助手和授权目录。")
+		return
+	}
+	if m.sm.ActiveSessionID(m.user) != m.active.ID {
+		m.stale()
 		return
 	}
 	owners := m.sm.AgentSessionOwners()
@@ -474,6 +531,7 @@ func (m *a8SessionMenu) desktop(op, arg string) {
 			continue
 		}
 		if op == "resume" && m.token("pc:"+item.ID) == arg {
+			item.Summary = m.dsLabel(item)
 			m.activate(nil, &item, "")
 			return
 		}
@@ -485,6 +543,12 @@ func (m *a8SessionMenu) desktop(op, arg string) {
 	}
 	lo, hi, marker, nav := a8Window(arg, len(visible), 6, "pc %d")
 	t := "电脑历史 · " + a8Assistant(m.agent) + " · " + marker + "\n请先在电脑端结束该回合。选择会话后，下一条消息会请求助手恢复。无法接管其他进程。"
+	if a8ProfileKey(m.agent) == "dsh" {
+		t = "DS · 电脑会话 · " + marker + "\n当前项目，按创建时间从新到旧。先在电脑关闭该会话，再选择。将回显最近问答，发消息时恢复原上下文。"
+		if len(visible) == 0 {
+			t += "\n请核对 Windows 用户、项目目录和 DS 配置。单独在 A8 填写密钥或中转站时使用独立会话库。"
+		}
+	}
 	if len(visible) == 0 {
 		t += "\n未找到可用会话。"
 		if a8ProfileKey(m.agent) == "codex" {
@@ -495,7 +559,7 @@ func (m *a8SessionMenu) desktop(op, arg string) {
 	for _, item := range visible[lo:hi] {
 		name := m.sm.GetSessionName(item.ID)
 		if name == "" {
-			name = item.Summary
+			name = m.dsLabel(item)
 		}
 		if name == "" {
 			name = item.ID
@@ -523,6 +587,12 @@ func (m *a8SessionMenu) activate(local *Session, external *AgentSessionInfo, nam
 		return
 	}
 	defer m.active.UnlockWithoutUpdate(gen)
+	if m.sm.ActiveSessionID(m.user) != m.active.ID {
+		m.stale()
+		return
+	}
+	// Do not let a fast A -> B -> A switch re-enable an old watcher.
+	m.a8Mirror.replace("", nil)
 	m.a8Revoke(m.user)
 	m.cleanupInteractiveState(m.interactiveKey)
 	// Restore before exposing the destination as active. For an imported
@@ -540,7 +610,7 @@ func (m *a8SessionMenu) activate(local *Session, external *AgentSessionInfo, nam
 	switch {
 	case external != nil:
 		s := m.sm.SwitchToAgentSession(m.user, external.ID, m.agent.Name(), external.Summary)
-		if hp, ok := m.agent.(HistoryProvider); ok && s.HistoryLen() == 0 {
+		if hp, ok := m.agent.(HistoryProvider); ok && a8ProfileKey(m.agent) != "dsh" && s.HistoryLen() == 0 {
 			if h, err := hp.GetSessionHistory(m.ctx, external.ID, 0); err == nil && s.SeedHistoryIfEmpty(h) {
 				m.sm.Save()
 			}
