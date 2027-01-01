@@ -1,5 +1,9 @@
 # 技术决策
 
+## 0.7.5 最近活动与写入权
+
+按原生会话文件最后写入时间排序。DS 的 ACP 列表只有创建顺序，复用其项目与子会话过滤后另行验证 v4 日志头。时间并列不猜测。Telegram 启动卡只展示时间，避免主动推送历史。桌面 Host 插件需要单独完成本机授权和审批路由，实验代码与生产端隔离。
+
 ## 0.7.4 原生续聊和只读回显
 
 核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。

@@ -355,6 +355,7 @@ type RateLimitCfg struct {
 
 // Engine routes messages between platforms and the agent for a single project.
 type Engine struct {
+	a8RecentEnabled       bool
 	a8PrivateSessions     bool // enabled at startup by the A8 launcher only
 	a8Mirror              a8Mirror
 	a8Access              a8AccessState

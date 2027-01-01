@@ -5,6 +5,7 @@ import (
 	"github.com/chenhg5/cc-connect/core"
 	tgbot "github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"strings"
 	"testing"
 )
 
@@ -122,5 +123,51 @@ func TestA8WelcomeOnce(t *testing.T) {
 	p.a8Welcome(context.Background(), 2)
 	if b.last != nil {
 		t.Fatal("duplicate notification on reconnection")
+	}
+}
+
+func TestA8RecentWelcome(t *testing.T) {
+	for _, welcome := range []string{"", "项目"} {
+		pp, err := New(map[string]any{"token": "x", "a8": true, "allow_from": "7", "a8_welcome": welcome})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := pp.(*Platform)
+		b := &a8StubBot{stubTelegramBot: newStubTelegramBot()}
+		p.bot = b
+		calls := 0
+		p.SetA8Startup(func(context.Context) string { calls++; return "已选最近会话" })
+		p.a8Welcome(context.Background(), 1)
+		p.a8Welcome(context.Background(), 2)
+		if calls != 1 || (welcome == "") != (b.last == nil) || b.last != nil && !strings.Contains(b.last.Text, "已选最近会话") {
+			t.Fatal("startup selection must occur once even in silent mode")
+		}
+	}
+}
+
+func TestA8RecentOfflineGuard(t *testing.T) {
+	pp, err := New(map[string]any{"token": "x", "a8": true, "allow_from": "7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pp.(*Platform)
+	b := &a8StubBot{stubTelegramBot: newStubTelegramBot()}
+	p.bot = b
+	p.A8SessionChanged()
+	if !p.a8.beforeChange(1, int(p.a8.changedAt)) || p.a8.beforeChange(2, int(p.a8.changedAt)+1) {
+		t.Fatal("silent boundary")
+	}
+	p.a8.welcomeID = 40
+	n := 0
+	p.handler = func(_ core.Platform, _ *core.Message) { n++ }
+	m := &models.Message{ID: 39, Chat: models.Chat{Type: models.ChatTypePrivate, ID: 7}, From: &models.User{ID: 7}, Text: "继续"}
+	p.handleMessage(context.Background(), m)
+	if n != 0 || b.last == nil || !strings.Contains(b.last.Text, "未执行") {
+		t.Fatal("offline prompt routed to new chat")
+	}
+	m.ID = 41
+	p.handleMessage(context.Background(), m)
+	if n != 1 {
+		t.Fatal("new message blocked")
 	}
 }

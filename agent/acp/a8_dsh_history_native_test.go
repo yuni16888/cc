@@ -29,7 +29,7 @@ func TestA8DSHNativeListPagination(t *testing.T) {
 	if err := os.WriteFile(patch, []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a := &Agent{cmd: bin, args: []string{script, "--profile", "acp", "--patch", patch}, dsh: true, workDir: cwd,
+	a := &Agent{cmd: bin, args: []string{script, "--profile", "acp", "--patch", patch}, dsh: true, workDir: cwd, staticEnv: map[string]string{"DSH_HOME": home},
 		extraEnv: []string{"DSH_HOME=" + home, "DSH_TELEMETRY_DISABLED=1", "DSH_PERMISSION_MODE=read-only", "DEEPSEEK_API_KEY=fake-local-list", "DEEPSEEK_BASE_URL=http://127.0.0.1:1"}}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
@@ -66,5 +66,28 @@ func TestA8DSHNativeListPagination(t *testing.T) {
 	sessions, err := a.ListSessions(ctx)
 	if err != nil || len(sessions) != 2 || sessions[0].ID != newer || sessions[1].ID != older {
 		t.Fatalf("wrong scope/order: count=%d err=%v", len(sessions), err)
+	}
+	// The official server presents creation order. A resumed older thread
+	// can be the one written most recently. Only touch our isolated fixture.
+	root, work := a.dshOpenHome(newer)
+	if root == nil {
+		t.Fatal("cannot find native DSH home")
+	}
+	defer func() { _ = root.Close() }()
+	f, _, err := dshOpenLog(root, work, newer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := f.Name()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	earlier := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(file, earlier, earlier); err != nil {
+		t.Fatal(err)
+	}
+	recent, err := a.A8RecentSessions(ctx)
+	if err != nil || len(recent) != 2 || recent[0].ID != older || recent[1].ID != newer || !recent[0].ModifiedAt.After(recent[1].ModifiedAt) {
+		t.Fatalf("wrong activity order: count=%d err=%v", len(recent), err)
 	}
 }

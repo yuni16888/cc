@@ -471,6 +471,9 @@ type SessionManager struct {
 	// may have lost their AgentSessionID through /new or provider switches.
 	// KnownAgentSessionIDs returns nil to disable filterOwnedSessions.
 	legacyData bool
+	// A8 automatic activation must not replace a previously unreadable store.
+	loadFailed        bool
+	protectUnreadable bool
 }
 
 func NewSessionManager(storePath string) *SessionManager {
@@ -850,7 +853,7 @@ func (sm *SessionManager) Save() {
 }
 
 func (sm *SessionManager) saveLocked() {
-	if sm.storePath == "" {
+	if sm.storePath == "" || sm.protectUnreadable && sm.loadFailed {
 		return
 	}
 
@@ -928,12 +931,14 @@ func (sm *SessionManager) load() {
 	data, err := os.ReadFile(sm.storePath)
 	if err != nil {
 		if !os.IsNotExist(err) {
+			sm.loadFailed = true
 			slog.Error("session: failed to read", "path", sm.storePath, "error", err)
 		}
 		return
 	}
 	var snap sessionSnapshot
 	if err := json.Unmarshal(data, &snap); err != nil {
+		sm.loadFailed = true
 		slog.Error("session: failed to unmarshal", "path", sm.storePath, "error", err)
 		return
 	}

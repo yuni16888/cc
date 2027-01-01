@@ -2,6 +2,7 @@ package a8_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -274,6 +275,10 @@ wire_api = "responses"
 	})
 	defer func() { http.DefaultTransport = old }()
 	pc := project.Platforms[0]
+	recent, _ := pc.Options["a8_recent"].(bool)
+	if recent != (mode == "existing" || native || mode == "dsh") {
+		t.Fatal("wrong recent-session profile scope")
+	}
 	pl, err := core.CreatePlatform(pc.Type, pc.Options)
 	if err != nil {
 		t.Fatal(err)
@@ -300,6 +305,10 @@ wire_api = "responses"
 		engine.SetA8CodexHandoff(true)
 	}
 	engine.SetPlatformAccess(pl, x.User, "")
+	if recent {
+		engine.EnableA8SessionPrivacy()
+		engine.EnableA8Recent()
+	}
 	engine.SetDisplayConfig(core.DisplayCfg{Mode: "full"})
 	engine.SetDisabledCommands(project.DisabledCommands)
 	engine.SetDataDir(home)
@@ -329,6 +338,9 @@ wire_api = "responses"
 			t.Logf("nav %d  %.55s", nav, m.text)
 			switch {
 			case nav == 0 && (strings.Contains(m.markup, "电脑历史") || mode == "dsh" && strings.Contains(m.markup, "电脑会话")):
+				if strings.Contains(m.markup, "最近会话") != recent {
+					t.Fatal("missing or unauthorized latest picker")
+				}
 				nav++
 				updates <- message(5, owner, "••• 更多")
 			case nav == 1 && strings.Contains(m.text, "更多功能") && strings.Contains(m.markup, "切换助手"):
@@ -512,6 +524,14 @@ wire_api = "responses"
 				t.Fatal("first native reply missing from card", initial.text)
 			}
 			runNativeDesktopTurn(t, bin, dir, thread)
+			reader := ag.(interface {
+				A8RecentSessions(context.Context) ([]core.AgentSessionInfo, error)
+			})
+			catalog, err := reader.A8RecentSessions(context.Background())
+			if err != nil || len(catalog) == 0 || catalog[0].ID != thread {
+				t.Fatalf("native recent Codex catalog lost desktop thread: %v", err)
+			}
+			t.Log("recent Codex catalog points to the independently updated desktop thread")
 			deadline := time.After(18 * time.Second)
 			for {
 				select {

@@ -1,4 +1,18 @@
-# A8 AI 0.7.4 中文预览版测试报告
+# A8 AI 0.7.5 中文预览版测试报告
+
+## 0.7.5 最近会话与新建
+
+|验证范围|结果与环境|
+|---|---|
+|同项目、归属、归档、并列、空记录、损坏存储、取消、新建后首条消息、手动重选|Linux Go 单元与定向竞态测试通过。使用模拟助手和 Telegram。静默与重连测试覆盖首次钩子，离线测试覆盖消息边界。|
+|DS 原生会话|真实 DeepSeek Harness 0.4.0-rc.2 进程，模拟模型和聊天入口。先开 A 再建 B，分别继续。电脑进程更新 A，桥接原本停在 B，启动选回 A。六轮测试检查最后请求仅含 A 的三轮历史，无 B。|
+|Codex|真实 Codex 与独立本机进程，使用模拟 Telegram、回环 Responses。核对电脑回合后最近记录 ID、同 ID 续聊与同步卡。两条不同线程的排序使用样本文件，自动切换由核心模拟测试覆盖。|
+|手机按钮与原交互|TestA8TelegramDSHSwitch、TestA8TelegramCodexHandoff、TestA8TelegramCodex 通过。覆盖本人私聊、新建、最近入口范围、模型、权限、任务折叠与历史回显的相关分支。|
+|免退出实验|真实 DSH Web Host、两个模拟订阅者、回环模拟模型。两个提问均接收，第二问在第一轮流式阶段排队。两个订阅者各见两次完整回复与两个回合结束，第二问含首问首答，同一 Agent。脚本在 internal/a8/testdata/dsh-host。没有集成进 Windows 产品。|
+|Windows x64|交叉编译通过。Wine 下启动选取定向测试通过，符号链接测试因兼容层未生成链接跳过，该项 Linux 通过。原生 Windows 安装与升级结果以发行页 Actions 记录为准。|
+|未验证|本人真实 Telegram、iPhone、DS 与 Codex 桌面 GUI、真实登录和模型提供商、Windows Server、长时离线恢复。|
+
+本地回归执行 python3 packaging/a8.py test 及 go test -p 2 -tags goolm ./platform/...。通过只表示测试覆盖的分支，不代表所有外部平台实机可用。
 
 ## 0.7.4 DS 会话验收
 

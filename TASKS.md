@@ -1,5 +1,11 @@
 # A8 AI 任务与文件分工
 
+## 0.7.5 任务与执行者
+
+- 已实现。主 Agent 负责公共选取、Telegram 启动和按钮、离线防护与集成。gpt_recent 负责 Codex 读取与独立审查，ds_recent 负责 DS 读取与真实进程验收。
+- 模拟测试通过。ds_shared_check 使用真实 DSH Web Host 和两个模拟订阅者验证免退出路径。
+- 未完成。桌面插件安装、本人授权、会话归属、双端权限与断网恢复，Windows 桌面及 iPhone 验收。
+
 ## 0.7.4 已执行分工
 
 - [x] ds_history 完成官方 ACP 翻页、同项目过滤、标题及 v4 问答只读解析。

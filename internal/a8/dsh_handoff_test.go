@@ -216,7 +216,10 @@ func TestA8DSHHandoff(t *testing.T) {
 	bridge(a, 2)
 	bridge(b, 3)
 	computer(a, 4)
-	bridge(a, 5)
+	// B was created after A but the latest computer turn was on A.
+	// Start a fresh bridge with B selected in its local store and let the
+	// paired Telegram startup hook choose a thread before the next prompt.
+	dshRecentTurn(t, ctx, agent, b, a, turns[5].prompt, turns[5].reply)
 	if int(calls.Load()) != len(turns) {
 		t.Fatal("missing model request")
 	}
@@ -239,6 +242,79 @@ func TestA8DSHHandoff(t *testing.T) {
 		}
 		if entry.Role != role || entry.Content != body {
 			t.Fatalf("message %d must contain only the %s text for turn %d", i, role, 4+i/2)
+		}
+	}
+}
+
+type dshStartupPlatform struct {
+	start func(context.Context) string
+	out   chan string
+}
+
+func (*dshStartupPlatform) Name() string                                   { return "telegram" }
+func (*dshStartupPlatform) Start(core.MessageHandler) error                { return nil }
+func (*dshStartupPlatform) Stop() error                                    { return nil }
+func (*dshStartupPlatform) A8Enabled() bool                                { return true }
+func (*dshStartupPlatform) A8OwnerID() string                              { return "7" }
+func (*dshStartupPlatform) A8PrivateUpdate(reply any, cb bool) bool        { return reply == cb }
+func (p *dshStartupPlatform) SetA8Startup(fn func(context.Context) string) { p.start = fn }
+func (*dshStartupPlatform) A8TaskCard(context.Context, any, int, string, [][]core.ButtonOption) (int, error) {
+	return 1, nil
+}
+func (p *dshStartupPlatform) Reply(ctx context.Context, target any, text string) error {
+	return p.Send(ctx, target, text)
+}
+func (p *dshStartupPlatform) Send(ctx context.Context, _ any, text string) error {
+	select {
+	case p.out <- text:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func dshRecentTurn(t *testing.T, ctx context.Context, agent core.Agent, old, want, prompt, reply string) {
+	t.Helper()
+	const key = "telegram:7:7"
+	p := &dshStartupPlatform{out: make(chan string, 16)}
+	dir := t.TempDir()
+	e := core.NewEngine("验收", agent, []core.Platform{p}, filepath.Join(dir, "sessions.json"), core.LangChinese)
+	defer func() {
+		if err := e.Stop(); err != nil {
+			t.Error(err)
+		}
+	}()
+	e.SetDataDir(dir)
+	e.SetPlatformAccess(p, p.A8OwnerID(), "")
+	e.SetA8Access(p.A8OwnerID(), false)
+	e.EnableA8SessionPrivacy()
+	e.EnableA8DSHHandoff()
+	e.GetSessions().SwitchToAgentSession(key, old, agent.Name(), "")
+	e.EnableA8Recent()
+	if p.start == nil {
+		t.Fatal("no startup hook")
+	}
+	hint := p.start(ctx)
+	active := e.GetSessions().GetOrCreateActive(key)
+	if active.GetAgentSessionID() != want || !strings.Contains(hint, "已选最近会话") || len(e.ActiveSessionKeys()) != 0 {
+		t.Fatalf("incorrect startup selection: %s", hint)
+	}
+	t.Logf("paired startup selected older but recently updated ID %s", want)
+	e.ReceiveMessage(p, &core.Message{Platform: p.Name(), SessionKey: key, UserID: p.A8OwnerID(), ReplyCtx: false, MessageID: "1", Content: prompt})
+	timeout := time.After(60 * time.Second)
+	for {
+		select {
+		case text := <-p.out:
+			if strings.Contains(text, reply) {
+				if active.GetAgentSessionID() != want || e.GetSessions().ActiveSessionID(key) != active.ID {
+					t.Fatal("resumed turn changed the selected session")
+				}
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-timeout:
+			t.Fatal("no final answer from resumed DSH session")
 		}
 	}
 }

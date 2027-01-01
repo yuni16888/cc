@@ -1,5 +1,9 @@
 # A8 AI 架构与审计
 
+## 0.7.5 启动选择与手动选择
+
+仅由 A8 启动器对获准配置注册 EnableA8Recent。首次 Telegram 连接通过白名单校验后、开始收取更新前执行回调。适配器只读列出同项目原生会话，核心过滤归属、归档和忙碌记录，按唯一最新时间调用 SwitchToAgentSession。首条消息由原有严格恢复机制处理，不复制历史构造提示。网络重连不重新绑定。手动重选走原会话切换、授权撤销和模型恢复路径。
+
 ## 0.7.4 DS 数据路径
 
 核对官方源码 [DeepSeek Harness 0.4.0-rc.2 的 ACP 实现](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/index.ts#L241-L357)、[桌面数据目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/apps/desktop/src/paths.ts)、[会话关闭与保存](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/acp/acp/src/session.ts#L418-L441) 和 [JSONL 路径与格式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/session/session-persistence-jsonl/src/format.ts)。另对照 0.4.1-alpha.1。交付继续采用 npm latest 指向的 0.4.0-rc.2。

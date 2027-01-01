@@ -298,3 +298,7 @@ Available tags: `no_acp`, `no_claudecode`, `no_codex`, `no_copilot`, `no_cursor`
 ## A8 AI 0.7.4 后续维护
 
 先复验 DS 会话 ID、上下文和单平台回显。禁止从回显文本拼接伪历史或手动解锁。升级 DS 前应核对默认目录、持久化格式、标题缓存、写锁及 session/close 的确认语义。参考 .agents/skills/a8-regression/SKILL.md。
+
+## A8 AI 0.7.5 后续维护
+
+不要把最近写入等同于电脑窗口焦点。只在首次连接选取，禁止用重连、按钮刷新或普通消息重置目标。保留严格 resume 与私聊认证。DS Host 实验只在独立临时目录运行，禁止将测试插件装进用户环境。

@@ -1,4 +1,9 @@
-﻿A8 AI 0.7.4 中文预览版　|　Windows 10 / 11 x64
+﻿A8 AI 0.7.5 中文预览版　|　Windows 10 / 11 x64
+
+GPT · Codex 和 DS · DeepSeek Harness
+只绑定本人 Telegram，沿用本机配置和同一个项目。启动时自动选最近保存的会话。
+等连接提示后直接聊天，另聊点「新建」，切回点「会话 → 最近会话」。
+电脑仍占用时先释放，DS 可能要从托盘退出。普通 ChatGPT 聊天不包括在内。
 
 DS 跨设备继续同一条聊天
 选 DS · DeepSeek Harness → 沿用本机助手配置 → 与桌面相同的项目文件夹。

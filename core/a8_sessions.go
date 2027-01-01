@@ -167,6 +167,8 @@ func (m *a8SessionMenu) route(op, arg, page string) {
 		m.list(arg, page)
 	case "watch", "follow", "unwatch":
 		m.mirrorAction(op, arg)
+	case "latest":
+		m.latest()
 	case "pc", "resume":
 		m.desktop(op, arg)
 	case "hist", "md", "txt", "native":
@@ -491,6 +493,9 @@ func (m *a8SessionMenu) list(filter, page string) {
 	pcLabel := "电脑历史"
 	if a8ProfileKey(m.agent) == "dsh" {
 		pcLabel = "电脑会话"
+	}
+	if m.a8RecentEnabled {
+		rows = append(rows, []ButtonOption{a8sb("最近会话", "latest"), {Text: "新建聊天", Data: "cmd:/new"}})
 	}
 	rows = append(rows, nav, []ButtonOption{a8sb("本地", "list"), a8sb("收藏", "list fav"), a8sb("归档", "list archive"), a8sb("搜索", "search")}, []ButtonOption{a8sb(pcLabel, "pc"), a8sb("当前会话", "detail "+m.token(m.active.ID)), {Text: "首页", Data: "cmd:/a8"}})
 	m.show(t, rows...)

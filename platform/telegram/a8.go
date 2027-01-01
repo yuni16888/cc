@@ -16,10 +16,14 @@ import (
 )
 
 type a8Private struct {
-	owner   int64
-	welcome string
-	mu      sync.Mutex
-	clicks  map[string]time.Time
+	owner     int64
+	changedAt int64
+	welcomeID int
+	warned    sync.Once
+	welcome   string
+	startup   func(context.Context) string
+	mu        sync.Mutex
+	clicks    map[string]time.Time
 }
 
 func a8Options(opts map[string]any, allowFrom string) (*a8Private, error) {
@@ -83,6 +87,9 @@ func (a *a8Private) duplicate(key string) bool {
 }
 
 func (p *Platform) A8Home(ctx context.Context, reply any, content string) error {
+	return p.a8Home(ctx, reply, content, false)
+}
+func (p *Platform) a8Home(ctx context.Context, reply any, content string, startup bool) error {
 	rc, ok := reply.(replyContext)
 	if !ok || !p.A8Enabled() || rc.chatID != p.a8.owner {
 		return errors.New("telegram: invalid A8 destination")
@@ -99,11 +106,36 @@ func (p *Platform) A8Home(ctx context.Context, reply any, content string) error 
 		}
 		kb.Keyboard = append(kb.Keyboard, row)
 	}
-	_, err = b.SendMessage(ctx, &tgbot.SendMessageParams{ChatID: rc.chatID, MessageThreadID: rc.threadID, Text: content, ReplyMarkup: kb})
+	sent, err := b.SendMessage(ctx, &tgbot.SendMessageParams{ChatID: rc.chatID, MessageThreadID: rc.threadID, Text: content, ReplyMarkup: kb})
 	if err != nil {
 		return errors.New(core.SafeError(err, p.token))
 	}
+	if startup && p.a8.changedAt != 0 && sent != nil {
+		p.a8.welcomeID = sent.ID
+	}
 	return nil
+}
+
+// Runs before Telegram polling starts. Updates sent while offline must not
+// silently become prompts for a different thread. Use the server-assigned
+// message boundary where available, falling back to time in silent mode.
+func (p *Platform) A8SessionChanged() { p.a8.changedAt = time.Now().Unix() }
+func (a *a8Private) beforeChange(id, date int) bool {
+	if a.changedAt == 0 {
+		return false
+	}
+	if a.welcomeID > 0 {
+		return id <= a.welcomeID
+	}
+	return int64(date) <= a.changedAt
+}
+
+func (p *Platform) a8OfflineNotice(ctx context.Context) {
+	p.a8.warned.Do(func() {
+		notify, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+		_ = p.A8Home(notify, replyContext{chatID: p.a8.owner}, "已切换到最近会话。旧消息或旧按钮未执行，请核对会话后重新发送。")
+	})
 }
 
 // Inline navigation edits its originating menu. Plain text avoids interpreting
@@ -130,13 +162,26 @@ func (p *Platform) a8Inline(ctx context.Context, rc replyContext, content string
 	return nil
 }
 
+// SetA8Startup registers a pre-poll hook before this private platform starts.
+func (p *Platform) SetA8Startup(f func(context.Context) string) {
+	if p.a8 != nil {
+		p.a8.startup = f
+	}
+}
 func (p *Platform) a8Welcome(parent context.Context, gen uint64) {
-	if gen != 1 || p.a8 == nil || p.a8.welcome == "" {
+	if gen != 1 || p.a8 == nil {
+		return
+	}
+	hint := "点击下方菜单，或直接发送任务。"
+	if p.a8.startup != nil {
+		hint = p.a8.startup(parent)
+	}
+	if p.a8.welcome == "" || parent.Err() != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
 	defer cancel()
-	if err := p.A8Home(ctx, replyContext{chatID: p.a8.owner}, "A8 AI · 电脑已连接\n"+p.a8.welcome+"\n点击下方菜单，或直接发送任务。"); err != nil {
+	if err := p.a8Home(ctx, replyContext{chatID: p.a8.owner}, "A8 AI · 电脑已连接\n"+p.a8.welcome+"\n"+hint, true); err != nil {
 		slog.Warn("A8: startup keyboard unavailable")
 	}
 }

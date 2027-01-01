@@ -472,7 +472,14 @@ func (p *Platform) handleMessage(ctx context.Context, msg *models.Message) {
 		return
 	}
 	if p.A8Enabled() {
-		if !p.a8.authorized(msg.Chat, msg.From) || (core.A8KeyboardButton(msg.Text) && p.a8.duplicate("key:"+msg.Text)) {
+		if !p.a8.authorized(msg.Chat, msg.From) {
+			return
+		}
+		if p.a8.beforeChange(msg.ID, msg.Date) {
+			p.a8OfflineNotice(ctx)
+			return
+		}
+		if core.A8KeyboardButton(msg.Text) && p.a8.duplicate("key:"+msg.Text) {
 			return
 		}
 	}
@@ -962,6 +969,10 @@ func (p *Platform) handleCallbackQuery(ctx context.Context, cb *models.CallbackQ
 		slog.Debug("telegram: answer callback failed", "error", err)
 	}
 
+	if p.A8Enabled() && p.a8.beforeChange(msg.ID, msg.Date) {
+		p.a8OfflineNotice(ctx)
+		return
+	}
 	if p.A8Enabled() && p.a8.duplicate(strconv.Itoa(msgID)+":"+data) {
 		return
 	}

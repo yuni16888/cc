@@ -116,45 +116,69 @@ func (a *Agent) A8DSHSnapshot(ctx context.Context, id string) ([]core.HistoryEnt
 		return nil, "", errDSHSnapshot
 	}
 	defer func() { _ = root.Close() }()
+	f, info, err := dshOpenLog(root, work, id)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = f.Close() }()
+	if info.Size() > 16<<20 {
+		return nil, "", errDSHSnapshot
+	}
+	r, closeReader, err := dshLogReader(f, info, info.Size())
+	if err != nil {
+		return nil, "", err
+	}
+	defer closeReader()
+	return dshReadSnapshot(ctx, r, work, id)
+}
+
+// Reject malformed compressed logs rather than treating a stale plaintext
+// generation as authoritative. The caller owns the returned file.
+func dshOpenLog(root *os.Root, work, id string) (*os.File, os.FileInfo, error) {
+	if !validDSHSessionID(id) {
+		return nil, nil, errDSHSnapshot
+	}
 	var dir string
 	for _, segment := range []string{"sessions", dshSegment(work, true), dshSegment(id, false)} {
 		dir = filepath.Join(dir, segment)
 		info, err := root.Lstat(dir)
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return nil, "", errDSHSnapshot
+			return nil, nil, errDSHSnapshot
 		}
 	}
-	const maxInput = 16 << 20
 	for _, file := range []string{"session.v4.jsonl.zstd", "session.v4.jsonl"} {
 		path := filepath.Join(dir, file)
 		info, err := root.Lstat(path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxInput {
-			return nil, "", errDSHSnapshot
+		if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {
+			return nil, nil, errDSHSnapshot
 		}
 		f, err := root.Open(path)
 		if err != nil {
-			return nil, "", errDSHSnapshot
+			return nil, nil, errDSHSnapshot
 		}
-		defer func() { _ = f.Close() }()
 		opened, err := f.Stat()
-		if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
-			return nil, "", errDSHSnapshot
+		if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) || opened.Size() <= 0 {
+			_ = f.Close()
+			return nil, nil, errDSHSnapshot
 		}
-		r := io.LimitReader(f, info.Size())
-		if strings.HasSuffix(file, ".zstd") {
-			dec, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(32<<20), zstd.WithDecoderMaxWindow(maxInput))
-			if err != nil {
-				return nil, "", errDSHSnapshot
-			}
-			defer dec.Close()
-			r = dec
-		}
-		return dshReadSnapshot(ctx, r, work, id)
+		return f, opened, nil
 	}
-	return nil, "", errDSHSnapshot
+	return nil, nil, errDSHSnapshot
+}
+
+func dshLogReader(f *os.File, info os.FileInfo, limit int64) (io.Reader, func(), error) {
+	r := io.LimitReader(f, min(limit, info.Size()))
+	if !strings.HasSuffix(info.Name(), ".zstd") {
+		return r, func() {}, nil
+	}
+	dec, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(32<<20), zstd.WithDecoderMaxWindow(16<<20))
+	if err != nil {
+		return nil, nil, errDSHSnapshot
+	}
+	return dec, dec.Close, nil
 }
 
 type dshPublicMessage struct {
@@ -163,10 +187,7 @@ type dshPublicMessage struct {
 	Content []struct{ Type, Text string }
 }
 
-func dshReadSnapshot(ctx context.Context, r io.Reader, work, id string) ([]core.HistoryEntry, string, error) {
-	input := &io.LimitedReader{R: r, N: (64 << 20) + 1}
-	scan := bufio.NewScanner(input)
-	scan.Buffer(make([]byte, 64<<10), 4<<20)
+func dshValidHeader(line []byte, work, id string) bool {
 	var header struct {
 		Type, ID, Cwd, Origin string
 		Version               int
@@ -174,9 +195,16 @@ func dshReadSnapshot(ctx context.Context, r io.Reader, work, id string) ([]core.
 		CreatedAt             int64
 		IsSeeded              *bool
 	}
-	if !scan.Scan() || json.Unmarshal(scan.Bytes(), &header) != nil || header.Type != "session" || header.Version != 4 || header.ID != id ||
-		header.CreatedAt <= 0 || header.IsSeeded == nil || header.DelegationDepth == nil || *header.DelegationDepth != 0 ||
-		header.Origin == "subagent" || !dshSnapshotProject(work, header.Cwd) {
+	return json.Unmarshal(line, &header) == nil && header.Type == "session" && header.Version == 4 && header.ID == id &&
+		header.CreatedAt > 0 && header.IsSeeded != nil && header.DelegationDepth != nil && *header.DelegationDepth == 0 &&
+		header.Origin != "subagent" && dshSnapshotProject(work, header.Cwd)
+}
+
+func dshReadSnapshot(ctx context.Context, r io.Reader, work, id string) ([]core.HistoryEntry, string, error) {
+	input := &io.LimitedReader{R: r, N: (64 << 20) + 1}
+	scan := bufio.NewScanner(input)
+	scan.Buffer(make([]byte, 64<<10), 4<<20)
+	if !scan.Scan() || !dshValidHeader(scan.Bytes(), work, id) {
 		return nil, "", errDSHSnapshot
 	}
 	var out []core.HistoryEntry

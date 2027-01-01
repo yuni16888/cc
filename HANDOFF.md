@@ -1,4 +1,24 @@
-# A8 AI 0.7.4 开发交接
+# A8 AI 0.7.5 开发交接
+
+## 0.7.5 当前交接
+
+1. 完成 Codex 和 DS 启动选最近会话、本人私聊手动重选、一键新建、自动切换后离线保护、存储读取失败保护。保留原有手动选取和会话释放。
+2. 本地 feature/a8-recent-075，基线 a8-v0.7.4-preview，公开源码分支 source-v0.7.5。产品二进制代码提交 e954fb4c，随后补充实验、测试与文档。
+3. 尚未完成 Windows DS 桌面与 Telegram 免退出共用同一进程。已在隔离的真实 DSH Web Host 验证两个订阅者共用同一个 Agent。
+4. 桌面占用、文件修改时间、DS 日志与白名单限制见 KNOWN_ISSUES.md。原生写入冲突须保留原 ID，不开分支。
+5. 涉及 core/a8_recent*、a8_sessions、engine、session，agent/codex/a8_recent*，agent/acp/a8_dsh*，platform/telegram、cmd/cc-connect/main.go、cmd/a8/index.html、internal/a8 启动配置及验证、testdata/dsh-host、packaging 和文档。公开仓库可用 git diff --stat HEAD^ HEAD 查看。
+6. 分层测试结果见 TEST_REPORT.md。安装版与便携版校验及原生安装测试以本次发行页为准。
+7. 下一步先在隔离的 Windows 测试机验证桌面插件安装与移除，再实现显式开启、本机授权、同项目会话 ID 校验、轮次归属与去重。验证双端消息顺序、审批、停止、错误回执、断线和旧客户端兼容。不得复制桌面凭据或删除锁。
+8. 开发恢复命令如下。依赖见 packaging/README.zh-CN.md。
+
+```sh
+git clone --branch source-v0.7.5 https://github.com/yuni16888/cc.git
+cd cc
+git switch -c feature/dsh-shared-host
+go test ./core ./platform/telegram ./agent/acp ./agent/codex -run '^TestA8(Recent|DSHRecent)'
+python3 packaging/a8.py test
+python3 packaging/a8.py build package
+```
 
 ## 0.7.4 · 当前交接
 

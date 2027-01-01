@@ -26,3 +26,5 @@ go test -tags goolm -p 2 ./platform/...
 ```sh
 A8_TEST_TELEGRAM_CLI=1 go test -count=1 -race -p 1 -v ./agent/acp ./core ./internal/a8 -run '^TestA8(DSH|TelegramDSH|Mirror|Handoff)'
 ```
+
+0.7.5 起，运行 go test -race ./core ./platform/telegram ./agent/acp ./agent/codex -run '^TestA8(Recent|DSHRecent)'，并验证 DSHHandoff 和 TelegramCodexHandoff。确认并列时间、归档、损坏存储、旧按钮、离线消息、重连、静默、新建后首条消息。实验性 Host 双订阅仅在 internal/a8/testdata/dsh-host 运行 python3 run.py，不得计为桌面联调。

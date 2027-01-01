@@ -172,6 +172,9 @@ func (x Envelope) Apply(c *config.Config) error {
 	project.Platforms = platforms
 	if !p.TelegramOff {
 		tg := platforms[0].Options
+		// Managed Codex configurations share the native catalog across endpoints.
+		// Only opt into automatic selection in the existing desktop environment.
+		tg["a8_recent"] = len(platforms) == 1 && (p.Agent == "dsh" || p.Agent == "codex" && p.Auth == "existing")
 		tg["a8_full_allowed"] = x.FullAllowed && p.Agent == "codex" && len(platforms) == 1
 		if x.LocalURL != "" {
 			tg["a8_local_url"] = x.LocalURL

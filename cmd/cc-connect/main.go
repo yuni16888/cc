@@ -444,6 +444,9 @@ func main() {
 						full, _ := opts["a8_full_allowed"].(bool)
 						engine.SetA8Access(allowed, full)
 					}
+					if recent, _ := opts["a8_recent"].(bool); recent {
+						engine.EnableA8Recent()
+					}
 					if local, _ := opts["a8_local_url"].(string); local != "" {
 						if err := startA8Transfer(a8Done, proj.Name, opts, p); err != nil {
 							slog.Error("A8 大文件回传初始化失败")
